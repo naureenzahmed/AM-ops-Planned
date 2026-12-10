@@ -40,7 +40,7 @@ function snapshot(now = new Date()) {
   return { year, current, months, now };
 }
 
-const money = (v) => '$' + (v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.round(v / 1000) + 'k');
+const money = (v) => v === 0 ? '$0' : '$' + (v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.round(v / 1000) + 'k');
 const moneyFull = (v) => '$' + v.toLocaleString('en-US');
 
 function niceMax(v) {
@@ -49,15 +49,19 @@ function niceMax(v) {
   return nice * mag;
 }
 
-function chartSvg({ year, current, months }) {
-  const W = 760, H = 300, padL = 52, padR = 8, padT = 12, padB = 30;
+// Drawn at the pixel width it is shown at, so text stays readable at
+// every window size; redrawn whenever that width changes.
+function chartSvg({ year, current, months }, W = 760) {
+  const H = W < 480 ? 220 : W < 700 ? 260 : 300;
+  const padL = 50, padR = 4, padT = 12, padB = 28;
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const max = niceMax(Math.max(...months.map((d) => Math.max(d.actual ?? 0, d.forecast))));
   const y = (v) => padT + plotH - (v / max) * plotH;
   const slot = plotW / months.length;
-  const fW = Math.min(44, slot - 10);   // forecast bar (lighter, wider)
-  const aW = fW * 0.55;                  // actual bar (solid, inside it)
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
+  const fW = Math.min(44, slot * 0.72);  // forecast bar (lighter, wider)
+  const aW = fW * 0.55;                   // actual bar (solid, inside it)
+  const ticks = (H < 260 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((t) => t * max);
+  const short = slot < 30;                // too tight for "Jan": use "J"
 
   // Bar with 4px rounded top, square at the baseline.
   const bar = (x, w, v, cls) => {
@@ -67,10 +71,10 @@ function chartSvg({ year, current, months }) {
   };
 
   return `
-  <svg class="rev-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue by month for ${year}, actual against forecast">
+  <svg class="rev-chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue by month for ${year}, actual against forecast">
     ${ticks.map((t) => `
       <line class="grid" x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}"/>
-      <text class="axis" x="${padL - 10}" y="${y(t) + 4}" text-anchor="end">${money(t)}</text>`).join('')}
+      <text class="axis" x="${padL - 8}" y="${y(t) + 4}" text-anchor="end">${money(t)}</text>`).join('')}
     ${months.map((d, i) => {
       const cx = padL + slot * i + slot / 2;
       return `
@@ -78,7 +82,7 @@ function chartSvg({ year, current, months }) {
         <rect class="hit" x="${cx - slot / 2}" y="${padT}" width="${slot}" height="${plotH}"/>
         ${bar(cx - fW / 2, fW, d.forecast, 'fc')}
         ${d.actual != null ? bar(cx - aW / 2, aW, d.actual, 'ac') : ''}
-        <text class="axis${i === current ? ' now' : ''}" x="${cx}" y="${H - 8}" text-anchor="middle">${d.m}</text>
+        <text class="axis${i === current ? ' now' : ''}" x="${cx}" y="${H - 8}" text-anchor="middle">${short ? d.m[0] : d.m}</text>
       </g>`;
     }).join('')}
   </svg>`;
@@ -129,11 +133,21 @@ export function forecastingView() {
   return `<section class="card rev-card">${cardInner(snapshot())}</section>`;
 }
 
+let resizeObs = null;
+
 function bindChart(card, snap) {
   const { year, current, months } = snap;
   const wrap = card.querySelector('.chart-wrap');
   const tip = wrap.querySelector('.tip');
-  const svg = wrap.querySelector('svg');
+  let drawnWidth = 0;
+
+  const draw = () => {
+    const w = Math.floor(wrap.clientWidth);
+    if (!w || w === drawnWidth) return;
+    drawnWidth = w;
+    tip.hidden = true;
+    wrap.querySelector('svg').outerHTML = chartSvg(snap, w);
+  };
 
   const show = (g) => {
     const i = Number(g.dataset.i);
@@ -145,7 +159,7 @@ function bindChart(card, snap) {
       <div><i class="sw fc"></i>Forecast <b>${moneyFull(d.forecast)}</b></div>
       ${diff != null ? `<div class="muted">${diff >= 0 ? '+' : '−'}${moneyFull(Math.abs(diff))} vs forecast</div>` : ''}`;
     tip.hidden = false;
-    svg.querySelectorAll('.col').forEach((c) => c.classList.toggle('dim', c !== g));
+    wrap.querySelectorAll('.col').forEach((c) => c.classList.toggle('dim', c !== g));
     const r = g.querySelector('.hit').getBoundingClientRect();
     const wr = wrap.getBoundingClientRect();
     const left = Math.min(Math.max(r.left - wr.left + r.width / 2 - tip.offsetWidth / 2, 0), wr.width - tip.offsetWidth);
@@ -153,14 +167,18 @@ function bindChart(card, snap) {
   };
   const hide = () => {
     tip.hidden = true;
-    svg.querySelectorAll('.col').forEach((c) => c.classList.remove('dim'));
+    wrap.querySelectorAll('.col').forEach((c) => c.classList.remove('dim'));
   };
 
-  svg.querySelectorAll('.col').forEach((g) => {
-    g.addEventListener('mouseenter', () => show(g));
-    g.addEventListener('click', () => show(g));
-  });
-  svg.addEventListener('mouseleave', hide);
+  // Listeners sit on the wrapper, so they survive each redraw of the svg.
+  wrap.addEventListener('mouseover', (e) => { const g = e.target.closest('.col'); if (g) show(g); });
+  wrap.addEventListener('click', (e) => { const g = e.target.closest('.col'); if (g) show(g); else hide(); });
+  wrap.addEventListener('mouseleave', hide);
+
+  draw();
+  if (resizeObs) resizeObs.disconnect();
+  resizeObs = new ResizeObserver(draw);
+  resizeObs.observe(wrap);
 }
 
 export function bindForecasting(root) {
@@ -170,7 +188,7 @@ export function bindForecasting(root) {
   bindChart(card, snapshot());
 
   timer = setInterval(() => {
-    if (!card.isConnected) { clearInterval(timer); return; } // left the page
+    if (!card.isConnected) { clearInterval(timer); resizeObs?.disconnect(); return; } // left the page
     if (!card.querySelector('.tip').hidden) return;          // don't redraw under a hover
     const snap = snapshot();
     card.innerHTML = cardInner(snap);

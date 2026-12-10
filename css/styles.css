@@ -51,6 +51,14 @@ button { font: inherit; color: inherit; }
   border-radius: 999px; padding: 7px 14px; font-size: 14px; cursor: pointer;
 }
 
+/* ---------- Medium screens: slimmer side menu ---------- */
+@media (max-width: 1200px) and (min-width: 901px) {
+  .shell { grid-template-columns: 240px 1fr; }
+  .side { padding: 22px 12px 20px; }
+  .nav a { gap: 12px; padding: 12px; font-size: 15px; }
+  .main { padding: 32px 28px 72px; }
+}
+
 /* ---------- Small screens ---------- */
 .menu-btn { display: none; }
 @media (max-width: 900px) {
@@ -106,9 +114,11 @@ button { font: inherit; color: inherit; }
 @media (max-width: 1200px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .card { padding: 20px 16px 16px; }
-  .kpis { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpis > div { padding: 10px 12px; }
   .k-val { font-size: 20px; }
 }
+@media (max-width: 340px) { .kpis { grid-template-columns: 1fr; } }
 
 /* ---------- Customers table ---------- */
 .table-scroll { overflow-x: auto; margin: 18px -28px 0; padding: 0 28px; }
@@ -128,6 +138,12 @@ button { font: inherit; color: inherit; }
 .cust-table .arrow { display: inline-block; width: 10px; font-size: 12px; }
 .cust-table tbody tr:hover { background: #f8f9f8; }
 .cust-table .company { font-weight: 600; }
+/* Company stays in view while the table scrolls sideways. */
+.cust-table th:first-child, .cust-table td:first-child {
+  position: sticky; left: 0; z-index: 1; background: var(--card);
+  box-shadow: 8px 0 8px -8px rgba(0,0,0,.12);
+}
+.cust-table tbody tr:hover td:first-child { background: #f8f9f8; }
 .cust-table .company, .cust-table .nowrap { white-space: nowrap; }
 .cust-table .sub-val { display: block; font-size: 12px; color: var(--faint); }
 .cust-table tfoot td { border-bottom: 0; font-weight: 600; padding-top: 14px; }
