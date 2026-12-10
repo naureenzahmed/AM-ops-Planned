@@ -1,11 +1,13 @@
 import { forecastingView, bindForecasting } from './forecasting.js';
+import { customersView, bindCustomers } from './customers.js';
+import { activityView, bindActivity } from './activity.js';
 
 const LOGO = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 21h20"/><path d="M6 17v-5M11 17V8M16 17v-7M21 17V5"/></svg>';
 
 // The pages in the side menu, in order. Each icon has its own colour.
 const PAGES = {
   forecasting: {
-    label: 'Forecasting & pipeline',
+    label: 'Forecasting & client management',
     color: '#1d5560',
     icon: '<path d="M3 15 8 10l3 3 7-7"/><path d="M14 6h4v4"/>',
   },
@@ -58,12 +60,15 @@ function render() {
         ${page === 'home'
           ? '<h1>Revenue Operations</h1>'
           : page === 'forecasting'
-            ? `<h1>${PAGES[page].label}</h1>${forecastingView()}`
-            : `<h1>${PAGES[page].label}</h1><div class="empty-view">Not built yet.</div>`}
+            ? `<h1>${PAGES[page].label}</h1>${forecastingView()}${customersView()}`
+            : page === 'activity'
+              ? activityView(PAGES[page].label)
+              : `<h1>${PAGES[page].label}</h1><div class="empty-view">Not built yet.</div>`}
       </main>
     </div>`;
 
-  if (page === 'forecasting') bindForecasting(root);
+  if (page === 'forecasting') { bindForecasting(root); bindCustomers(root); }
+  if (page === 'activity') bindActivity(root);
 
   const side = root.querySelector('.side');
   side.querySelector('.menu-btn').addEventListener('click', (e) => {

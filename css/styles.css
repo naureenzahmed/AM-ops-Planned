@@ -108,3 +108,66 @@ button { font: inherit; color: inherit; }
   .kpis { grid-template-columns: 1fr; }
   .k-val { font-size: 20px; }
 }
+
+/* ---------- Customers table ---------- */
+.table-scroll { overflow-x: auto; margin: 18px -28px 0; padding: 0 28px; }
+.cust-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 860px; }
+.cust-table th, .cust-table td { padding: 12px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cust-table th:first-child, .cust-table td:first-child { padding-left: 0; }
+.cust-table th:last-child, .cust-table td:last-child { padding-right: 0; }
+.cust-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cust-table .text { text-align: left; }
+.cust-table th { font-weight: 500; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.cust-table th button {
+  background: none; border: 0; padding: 0; cursor: pointer; color: inherit; font: inherit;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.cust-table th button:hover { color: var(--text); }
+.cust-table th[aria-sort="ascending"], .cust-table th[aria-sort="descending"] { color: var(--text); }
+.cust-table .arrow { display: inline-block; width: 10px; font-size: 12px; }
+.cust-table tbody tr:hover { background: #f8f9f8; }
+.cust-table .company { font-weight: 600; }
+.cust-table .company, .cust-table .nowrap { white-space: nowrap; }
+.cust-table .sub-val { display: block; font-size: 12px; color: var(--faint); }
+.cust-table tfoot td { border-bottom: 0; font-weight: 600; padding-top: 14px; }
+.pill {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap;
+  background: #eef2f2; color: var(--ink);
+}
+@media (max-width: 900px) {
+  .table-scroll { margin: 14px -16px 0; padding: 0 16px; }
+}
+
+/* ---------- Page header with action ---------- */
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.page-head h1 { margin: 0; }
+.btn-primary { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 500; padding: 9px 16px; }
+.btn-primary:hover { background: #142a2e; }
+.btn:focus-visible, .ind-form input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ---------- Industry dashboard ---------- */
+.ind-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
+.ind-box { border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-height: 190px; }
+.ind-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.ind-box h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.ind-remove { background: none; border: 0; color: var(--faint); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; border-radius: 6px; }
+.ind-remove:hover { color: var(--text); background: #f1f3f1; }
+.ind-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ind-stats > div { display: flex; flex-direction: column; min-width: 0; }
+.s-val { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.s-label { font-size: 12px; color: var(--muted); }
+.ind-meter { height: 6px; border-radius: 3px; background: #eef1f0; overflow: hidden; margin-top: auto; }
+.ind-meter span { display: block; height: 100%; border-radius: 3px; background: #2b5aa0; }
+.ind-foot { margin: -6px 0 0; font-size: 12px; color: var(--faint); }
+
+.ind-dialog { border: 0; border-radius: 18px; padding: 0; width: min(420px, calc(100vw - 32px)); box-shadow: 0 20px 50px rgba(0,0,0,.18); }
+.ind-dialog::backdrop { background: rgba(20, 30, 32, .35); }
+.ind-form { padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+.ind-form h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+.ind-form label { font-size: 13px; color: var(--muted); }
+.ind-form input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.form-error { margin: 0; font-size: 13px; color: #a3223a; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+@media (max-width: 1200px) { .ind-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .ind-grid { grid-template-columns: 1fr; } }

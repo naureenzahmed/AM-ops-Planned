@@ -1,4 +1,4 @@
-// Forecasting & pipeline page: monthly revenue for the year so far,
+// Forecasting & client management page: monthly revenue for the year so far,
 // drawn over a lighter forecast series. The chart follows the clock:
 // finished months show their full actual, the current month fills in as
 // it goes, later months show forecast only. It refreshes every minute.
