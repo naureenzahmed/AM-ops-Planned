@@ -121,7 +121,7 @@ button { font: inherit; color: inherit; }
 @media (max-width: 340px) { .kpis { grid-template-columns: 1fr; } }
 
 /* ---------- Customers table ---------- */
-.table-scroll { overflow-x: auto; margin: 18px -28px 0; padding: 0 28px; }
+.table-scroll { overflow-x: auto; margin-top: 18px; }
 .cust-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 860px; }
 .cust-table th, .cust-table td { padding: 12px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .cust-table th:first-child, .cust-table td:first-child { padding-left: 0; }
@@ -152,7 +152,6 @@ button { font: inherit; color: inherit; }
   background: #eef2f2; color: var(--ink);
 }
 @media (max-width: 900px) {
-  .table-scroll { margin: 14px -16px 0; padding: 0 16px; }
 }
 
 /* ---------- Page header with action ---------- */
@@ -162,15 +161,19 @@ button { font: inherit; color: inherit; }
 .btn-primary:hover { background: #142a2e; }
 .btn:focus-visible, .ind-form input:focus-visible, .ind-form select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* ---------- States dashboard (Activity mapping) ---------- */
+/* ---------- Industry dashboard (Activity mapping) ---------- */
 .ind-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
 .ind-box { border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-height: 190px; }
 .ind-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .ind-box h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .ind-remove { background: none; border: 0; color: var(--faint); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; border-radius: 6px; }
 .ind-remove:hover { color: var(--text); background: #f1f3f1; }
-.ind-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.ind-stats > div { display: flex; flex-direction: column; min-width: 0; }
+/* One stat per row: label on the left, number on the right. */
+.ind-stats { margin: 0; display: flex; flex-direction: column; }
+.ind-stats > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.ind-stats > div:last-child { border-bottom: 0; }
+.ind-stats dt { font-size: 14px; color: var(--muted); }
+.ind-stats dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .s-val { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .s-label { font-size: 12px; color: var(--muted); }
 .ind-meter { height: 6px; border-radius: 3px; background: #eef1f0; overflow: hidden; margin-top: auto; }
@@ -202,7 +205,7 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Incoming users: filters ---------- */
 .filter-bar {
-  display: grid; grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(130px, 1fr));
+  display: grid; grid-template-columns: minmax(200px, 2fr) repeat(4, minmax(130px, 1fr));
   gap: 12px; padding: 18px 22px; align-items: end;
 }
 .f-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -267,7 +270,7 @@ button { font: inherit; color: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 @media (max-width: 1200px) {
-  .filter-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .f-search { grid-column: 1 / -1; }
   .co-body { grid-template-columns: 1fr; gap: 8px; }
   .co-col + .co-col h3:first-child { margin-top: 22px; }
@@ -283,4 +286,47 @@ button { font: inherit; color: inherit; }
   .timeline li.now::before, .timeline li:last-child::before { right: auto; }
   .timeline li:last-child::before { display: none; }
   .timeline li.now::before { background: var(--line); }
+}
+
+/* ---------- Champion contact pop-up ---------- */
+.champ-btn {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--ink); font-weight: 500; cursor: pointer;
+  text-decoration: underline; text-decoration-color: #b9c6c8; text-underline-offset: 3px;
+}
+.champ-btn:hover { text-decoration-color: var(--ink); }
+.champ-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+
+.ct-dialog {
+  border: 0; border-radius: 20px; padding: 0; width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.18); color: var(--text);
+}
+.ct-dialog::backdrop { background: rgba(20, 30, 32, .35); }
+.ct-head { display: flex; align-items: flex-start; gap: 14px; padding: 22px 22px 16px; border-bottom: 1px solid var(--line); }
+.ct-avatar { width: 48px; height: 48px; border-radius: 50%; background: #e3eded; color: var(--ink); font-weight: 600; display: grid; place-items: center; flex-shrink: 0; }
+.ct-who { flex: 1; min-width: 0; }
+.ct-who h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.ct-who p { margin: 2px 0 6px; font-size: 14px; color: var(--muted); }
+.ct-close { background: none; border: 0; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 8px; }
+.ct-close:hover { background: #f1f3f1; color: var(--text); }
+.ct-close:focus-visible { outline: 2px solid var(--ink); }
+
+.ct-actions { list-style: none; margin: 0; padding: 8px; }
+.ct-row {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px;
+  text-decoration: none; color: inherit;
+}
+a.ct-row:hover { background: #f4f6f5; }
+a.ct-row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.ct-row > svg { color: var(--ink); flex-shrink: 0; }
+.ct-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ct-text b { font-weight: 600; font-size: 15px; }
+.ct-text span { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.ct-btns { display: flex; gap: 6px; flex-shrink: 0; }
+.ct-btns .btn { text-decoration: none; }
+
+@media (max-width: 600px) {
+  /* Bottom sheet on phones */
+  .ct-dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 20px 20px 0 0; max-height: 90vh; }
+  .ct-split { flex-wrap: wrap; }
+  .ct-split .ct-btns { width: 100%; padding-left: 34px; }
 }

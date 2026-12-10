@@ -1,20 +1,25 @@
 // Customers section on the Forecasting & client management page: one row per
 // customer company with users, revenue and their champion.
 
+import { openContact } from './contact.js';
+
 // SAMPLE DATA (made up companies and people) — replace with real figures.
+// Emails use the reserved .example domain and phones the 555-01xx fiction
+// range, so nothing here reaches a real person. `linkedin` (profile URL) and
+// `slack` ({ team, user } IDs) can be added per champion for direct links.
 const CUSTOMERS = [
-  { company: 'Northwind Logistics', currentUsers: 184, allUsers: 220, expected: 1450000, current: 1210000, champion: 'Priya Raman', championType: 'Executive sponsor' },
-  { company: 'Bluefin Analytics', currentUsers: 96, allUsers: 140, expected: 980000, current: 905000, champion: 'Marcus Lee', championType: 'Power user' },
-  { company: 'Cedar & Pine Health', currentUsers: 212, allUsers: 260, expected: 1320000, current: 1125000, champion: 'Elena Vasquez', championType: 'Economic buyer' },
-  { company: 'Halcyon Retail Group', currentUsers: 58, allUsers: 110, expected: 640000, current: 470000, champion: 'Tom Okafor', championType: 'Technical champion' },
-  { company: 'Lumen Financial', currentUsers: 143, allUsers: 150, expected: 1180000, current: 1095000, champion: 'Hannah Becker', championType: 'Executive sponsor' },
-  { company: 'Orbital Freight', currentUsers: 37, allUsers: 75, expected: 410000, current: 285000, champion: 'Diego Morales', championType: 'Power user' },
-  { company: 'Quarry Street Media', currentUsers: 71, allUsers: 90, expected: 560000, current: 520000, champion: 'Aisha Khan', championType: 'Economic buyer' },
-  { company: 'Redwood Civic Labs', currentUsers: 122, allUsers: 180, expected: 890000, current: 760000, champion: 'Sam Whitfield', championType: 'Technical champion' },
-  { company: 'Saltmarsh Energy', currentUsers: 165, allUsers: 200, expected: 1240000, current: 1080000, champion: 'Mei Tanaka', championType: 'Executive sponsor' },
-  { company: 'Tidewater Education', currentUsers: 89, allUsers: 130, expected: 720000, current: 610000, champion: 'Jonah Price', championType: 'Power user' },
-  { company: 'Vantage Point Studios', currentUsers: 44, allUsers: 60, expected: 450000, current: 395000, champion: 'Clara Novak', championType: 'Economic buyer' },
-  { company: 'Willowbrook Foods', currentUsers: 103, allUsers: 125, expected: 860000, current: 545000, champion: 'Ravi Patel', championType: 'Technical champion' },
+  { company: 'Northwind Logistics', currentUsers: 184, allUsers: 220, expected: 1450000, current: 1210000, champion: 'Priya Raman', title: 'VP of Operations', email: 'priya.raman@northwind.example', phone: '(312) 555-0142', championType: 'Executive sponsor' },
+  { company: 'Bluefin Analytics', currentUsers: 96, allUsers: 140, expected: 980000, current: 905000, champion: 'Marcus Lee', title: 'Analytics lead', email: 'marcus.lee@bluefin.example', phone: '(617) 555-0158', championType: 'Power user' },
+  { company: 'Cedar & Pine Health', currentUsers: 212, allUsers: 260, expected: 1320000, current: 1125000, champion: 'Elena Vasquez', title: 'Chief Financial Officer', email: 'elena.vasquez@cedar.example', phone: '(503) 555-0123', championType: 'Economic buyer' },
+  { company: 'Halcyon Retail Group', currentUsers: 58, allUsers: 110, expected: 640000, current: 470000, champion: 'Tom Okafor', title: 'Director of IT', email: 'tom.okafor@halcyon.example', phone: '(404) 555-0177', championType: 'Technical champion' },
+  { company: 'Lumen Financial', currentUsers: 143, allUsers: 150, expected: 1180000, current: 1095000, champion: 'Hannah Becker', title: 'Chief Operating Officer', email: 'hannah.becker@lumen.example', phone: '(212) 555-0119', championType: 'Executive sponsor' },
+  { company: 'Orbital Freight', currentUsers: 37, allUsers: 75, expected: 410000, current: 285000, champion: 'Diego Morales', title: 'Dispatch manager', email: 'diego.morales@orbital.example', phone: '(713) 555-0164', championType: 'Power user' },
+  { company: 'Quarry Street Media', currentUsers: 71, allUsers: 90, expected: 560000, current: 520000, champion: 'Aisha Khan', title: 'Head of Finance', email: 'aisha.khan@quarry.example', phone: '(718) 555-0131', championType: 'Economic buyer' },
+  { company: 'Redwood Civic Labs', currentUsers: 122, allUsers: 180, expected: 890000, current: 760000, champion: 'Sam Whitfield', title: 'Engineering manager', email: 'sam.whitfield@redwood.example', phone: '(415) 555-0186', championType: 'Technical champion' },
+  { company: 'Saltmarsh Energy', currentUsers: 165, allUsers: 200, expected: 1240000, current: 1080000, champion: 'Mei Tanaka', title: 'SVP, Customer Operations', email: 'mei.tanaka@saltmarsh.example', phone: '(206) 555-0145', championType: 'Executive sponsor' },
+  { company: 'Tidewater Education', currentUsers: 89, allUsers: 130, expected: 720000, current: 610000, champion: 'Jonah Price', title: 'Program director', email: 'jonah.price@tidewater.example', phone: '(757) 555-0172', championType: 'Power user' },
+  { company: 'Vantage Point Studios', currentUsers: 44, allUsers: 60, expected: 450000, current: 395000, champion: 'Clara Novak', title: 'Studio controller', email: 'clara.novak@vantage.example', phone: '(323) 555-0109', championType: 'Economic buyer' },
+  { company: 'Willowbrook Foods', currentUsers: 103, allUsers: 125, expected: 860000, current: 545000, champion: 'Ravi Patel', title: 'Systems architect', email: 'ravi.patel@willowbrook.example', phone: '(612) 555-0193', championType: 'Technical champion' },
 ];
 
 const COLUMNS = [
@@ -64,7 +69,7 @@ function tableHtml() {
             <td class="num">${num(c.allUsers)}</td>
             <td class="num">${money(c.expected)}</td>
             <td class="num">${money(c.current)}<span class="sub-val">${rev}% of expected</span></td>
-            <td class="text nowrap">${esc(c.champion)}</td>
+            <td class="text nowrap"><button class="champ-btn" type="button" data-champ="${esc(c.company)}" aria-haspopup="dialog">${esc(c.champion)}</button></td>
             <td class="text"><span class="pill">${esc(c.championType)}</span></td>
           </tr>`;
         }).join('')}
@@ -90,7 +95,7 @@ export function customersView() {
         </div>
       </div>
       <div class="table-scroll">${tableHtml()}</div>
-      <p class="note">Sample data. Click a column heading to sort.</p>
+      <p class="note">Sample data. Click a column heading to sort, or a champion to contact them.</p>
     </section>`;
 }
 
@@ -98,6 +103,8 @@ export function bindCustomers(root) {
   const box = root.querySelector('.cust-card .table-scroll');
   if (!box) return;
   box.addEventListener('click', (e) => {
+    const champ = e.target.closest('.champ-btn');
+    if (champ) { openContact(CUSTOMERS.find((c) => c.company === champ.dataset.champ)); return; }
     const btn = e.target.closest('th button');
     if (!btn) return;
     const key = btn.dataset.key;

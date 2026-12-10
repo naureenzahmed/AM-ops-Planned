@@ -2,7 +2,7 @@
 // feedback, and a filter bar at the top.
 import { COMPANIES, DEAL_SIZES, EMPLOYEE_BANDS, STATE_NAMES } from './users-data.js';
 
-const filters = { q: '', state: '', deal: '', employees: '' };
+const filters = { q: '', industry: '', state: '', deal: '', employees: '' };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (v) => '$' + (v >= 1e6 ? (v / 1e6).toFixed(v % 1e6 ? 2 : 0).replace(/\.?0+$/, '') + 'M' : Math.round(v / 1000) + 'k');
@@ -15,6 +15,7 @@ function matches(c) {
   const deal = DEAL_SIZES.find((d) => d.id === filters.deal);
   const emp = EMPLOYEE_BANDS.find((d) => d.id === filters.employees);
   return (!filters.q || c.company.toLowerCase().includes(filters.q.toLowerCase()))
+    && (!filters.industry || c.industry === filters.industry)
     && (!filters.state || c.state === filters.state)
     && (!deal || deal.test(c.dealSize))
     && (!emp || emp.test(c.employees));
@@ -36,6 +37,7 @@ function filterBar() {
         <span>Company name</span>
         <input type="search" data-filter="q" value="${esc(filters.q)}" placeholder="Search companies" autocomplete="off" />
       </label>
+      ${select('industry', 'Industry', uniq('industry').map((v) => [v, v]))}
       ${select('state', 'State', uniq('state').map((v) => [v, STATE_NAMES[v] || v]))}
       ${select('deal', 'Deal size', DEAL_SIZES.map((d) => [d.id, d.label]))}
       ${select('employees', 'Employees', EMPLOYEE_BANDS.map((d) => [d.id, d.label]))}
@@ -61,6 +63,7 @@ function cardHtml(c) {
         <div>
           <h2>${esc(c.company)}</h2>
           <p class="co-meta">
+            <span>${esc(c.industry)}</span>
             <span>${esc(STATE_NAMES[c.state] || c.state)}</span>
             <span>${c.employees.toLocaleString('en-US')} employees</span>
             <span>Deal ${money(c.dealSize)}</span>
