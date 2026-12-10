@@ -1,135 +1,201 @@
-// Contact pop-up for a customer champion: email, meeting invite, LinkedIn,
-// text message, Slack / Teams and phone. Each action opens the right app.
+// Contact panel for a customer champion. Slides in from the right with who
+// they are, four actions, and a form to send a meeting invite.
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const enc = encodeURIComponent;
+const pad = (n) => String(n).padStart(2, '0');
 
 const ICONS = {
   mail: '<rect x="3" y="5" width="16" height="12" rx="2"/><path d="m3.5 6 7.5 6 7.5-6"/>',
-  calendar: '<rect x="3" y="5" width="16" height="14" rx="2"/><path d="M3 9h16M7 3v4M15 3v4"/><path d="M11 12v4M9 14h4"/>',
+  slack: '<rect x="4" y="9" width="5" height="3" rx="1.5"/><rect x="10" y="4" width="3" height="5" rx="1.5"/><rect x="13" y="10" width="5" height="3" rx="1.5"/><rect x="9" y="13" width="3" height="5" rx="1.5"/>',
   linkedin: '<rect x="3" y="3" width="16" height="16" rx="3"/><path d="M7.5 10v5M7.5 7.2v.1M11 15v-5M11 12.5c0-1.5 1-2.5 2.2-2.5s1.8.8 1.8 2.3V15"/>',
-  message: '<path d="M4 5h14v9H9l-4 3v-3H4z"/>',
-  chat: '<path d="M4 6h10v7H8l-3 2.5V13H4z"/><path d="M14 9h4v6h-1v2l-2.5-2H10"/>',
-  phone: '<path d="M6 3h3l1.5 4-2 1.3a10 10 0 0 0 5.2 5.2l1.3-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 4 5a2 2 0 0 1 2-2Z"/>',
+  calendar: '<rect x="3" y="5" width="16" height="14" rx="2"/><path d="M3 9h16M7 3v4M15 3v4"/><path d="M11 12v4M9 14h4"/>',
+  chevron: '<path d="m8 6 5 5-5 5"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 22 22" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
-// Links for each action.
-function links(c) {
+// "3 years, 2 months"
+function tenure(start, now = new Date()) {
+  const s = new Date(start + 'T12:00:00');
+  let months = (now.getFullYear() - s.getFullYear()) * 12 + (now.getMonth() - s.getMonth());
+  if (now.getDate() < s.getDate()) months -= 1;
+  const y = Math.floor(months / 12), m = months % 12;
+  const part = (n, w) => (n ? `${n} ${w}${n === 1 ? '' : 's'}` : '');
+  return [part(y, 'year'), part(m, 'month')].filter(Boolean).join(', ') || 'Less than a month';
+}
+
+// Next weekday, as YYYY-MM-DD, for the default meeting date.
+function nextWeekday(now = new Date()) {
+  const d = new Date(now);
+  do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// Local time with its UTC offset, e.g. 2026-12-11T10:00:00-05:00
+function isoLocal(d) {
+  const off = -d.getTimezoneOffset();
+  const sign = off >= 0 ? '+' : '-';
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`
+    + `${sign}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
+}
+const gcal = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+
+function emailLink(c) {
   const first = c.champion.split(' ')[0];
-  const subject = `${c.company} × Planned`;
-  const body = `Hi ${first},\n\n`;
-  const meeting = `${c.company} / Planned check-in`;
-  const digits = c.phone.replace(/[^\d+]/g, '');
+  return `mailto:${c.email}?subject=${enc(`${c.company} × Planned`)}&body=${enc(`Hi ${first},\n\n`)}`;
+}
+function linkedinLink(c) {
+  return c.linkedin || `https://www.linkedin.com/search/results/people/?keywords=${enc(`${c.champion} ${c.company}`)}`;
+}
+function slackLink(c) {
+  return c.slack ? `slack://user?team=${enc(c.slack.team)}&id=${enc(c.slack.user)}` : 'slack://open';
+}
+
+function inviteLinks(c, { title, start, minutes }) {
+  const end = new Date(start.getTime() + minutes * 60000);
+  const first = c.champion.split(' ')[0];
+  const details = `Hi ${first}, sending over an invite for ${minutes} minutes to catch up.`;
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return {
-    email: `mailto:${c.email}?subject=${enc(subject)}&body=${enc(body)}`,
-    google: `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(meeting)}&add=${enc(c.email)}&details=${enc(`Hi ${first}, sending over an invite to catch up.`)}`,
-    outlook: `https://outlook.office.com/calendar/deeplink/compose?to=${enc(c.email)}&subject=${enc(meeting)}&body=${enc(`Hi ${first}, sending over an invite to catch up.`)}`,
-    linkedin: c.linkedin || `https://www.linkedin.com/search/results/people/?keywords=${enc(`${c.champion} ${c.company}`)}`,
-    sms: `sms:${digits}`,
-    teams: `https://teams.microsoft.com/l/chat/0/0?users=${enc(c.email)}`,
-    slack: c.slack ? `slack://user?team=${enc(c.slack.team)}&id=${enc(c.slack.user)}` : 'slack://open',
-    tel: `tel:${digits}`,
+    google: `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(title)}&dates=${gcal(start)}/${gcal(end)}&ctz=${enc(tz)}&add=${enc(c.email)}&details=${enc(details)}`,
+    outlook: `https://outlook.office.com/calendar/deeplink/compose?to=${enc(c.email)}&subject=${enc(title)}&startdt=${enc(isoLocal(start))}&enddt=${enc(isoLocal(end))}&body=${enc(details)}`,
   };
 }
 
 const ext = 'target="_blank" rel="noopener noreferrer"';
 
-function bodyHtml(c) {
-  const l = links(c);
+function panelHtml(c) {
   const initials = c.champion.split(' ').map((w) => w[0]).join('');
   return `
-    <header class="ct-head">
-      <span class="ct-avatar" aria-hidden="true">${esc(initials)}</span>
-      <div class="ct-who">
-        <h2 id="ct-title">${esc(c.champion)}</h2>
-        <p>${esc(c.title)} · ${esc(c.company)}</p>
+    <div class="cp-inner">
+      <header class="cp-head">
+        <button class="cp-close" type="button" aria-label="Close">×</button>
+        <span class="cp-avatar" aria-hidden="true">${esc(initials)}</span>
+        <h2 id="cp-title">${esc(c.champion)}</h2>
+        <dl class="cp-facts">
+          <div><dt>Title</dt><dd>${esc(c.title)}</dd></div>
+          <div><dt>Company</dt><dd>at ${esc(c.company)}</dd></div>
+          <div><dt>Time there</dt><dd>${tenure(c.startDate)}</dd></div>
+          <div><dt>Reports to</dt><dd>${esc(c.reportsTo.name)}, ${esc(c.reportsTo.title)}</dd></div>
+        </dl>
         <span class="pill">${esc(c.championType)}</span>
-      </div>
-      <button class="ct-close" type="button" aria-label="Close">×</button>
-    </header>
+      </header>
 
-    <ul class="ct-actions">
-      <li>
-        <a class="ct-row" href="${esc(l.email)}">
-          ${icon('mail')}<span class="ct-text"><b>Send an email</b><span>${esc(c.email)}</span></span>
-        </a>
-      </li>
-      <li class="ct-row ct-split">
-        ${icon('calendar')}<span class="ct-text"><b>Send a meeting invite and email</b><span>They get the invite by email</span></span>
-        <span class="ct-btns">
-          <a class="btn btn-small" href="${esc(l.google)}" ${ext}>Google</a>
-          <a class="btn btn-small" href="${esc(l.outlook)}" ${ext}>Outlook</a>
-        </span>
-      </li>
-      <li>
-        <a class="ct-row" href="${esc(l.linkedin)}" ${ext}>
-          ${icon('linkedin')}<span class="ct-text"><b>LinkedIn</b><span>${c.linkedin ? 'Open their profile' : 'Find them on LinkedIn'}</span></span>
-        </a>
-      </li>
-      <li>
-        <a class="ct-row" href="${esc(l.sms)}">
-          ${icon('message')}<span class="ct-text"><b>Direct message</b><span>Text ${esc(c.phone)}</span></span>
-        </a>
-      </li>
-      <li class="ct-row ct-split">
-        ${icon('chat')}<span class="ct-text"><b>Slack or Teams</b><span class="ct-hint">Message them in your chat app</span></span>
-        <span class="ct-btns">
-          <a class="btn btn-small ct-slack" href="${esc(l.slack)}">Slack</a>
-          <a class="btn btn-small" href="${esc(l.teams)}" ${ext}>Teams</a>
-        </span>
-      </li>
-      <li class="ct-row ct-split">
-        ${icon('phone')}<span class="ct-text"><b>Phone</b><span>${esc(c.phone)}</span></span>
-        <span class="ct-btns">
-          <a class="btn btn-small" href="${esc(l.tel)}">Call</a>
-          <button class="btn btn-small ct-copy" type="button" data-copy="${esc(c.phone)}">Copy</button>
-        </span>
-      </li>
-    </ul>`;
+      <div class="cp-actions">
+        <a class="cp-btn" href="${esc(emailLink(c))}">${icon('mail')}<span>Email this person</span></a>
+        <a class="cp-btn cp-slack" href="${esc(slackLink(c))}">${icon('slack')}<span>Slack this person</span></a>
+        <p class="cp-slack-hint" hidden></p>
+        <a class="cp-btn" href="${esc(linkedinLink(c))}" ${ext}>${icon('linkedin')}<span>Link to LinkedIn</span></a>
+        <button class="cp-btn cp-invite-toggle" type="button" aria-expanded="false" aria-controls="cp-invite">
+          ${icon('calendar')}<span>Email and send a meeting invite</span><span class="cp-chev">${icon('chevron')}</span>
+        </button>
+      </div>
+
+      <form id="cp-invite" class="cp-invite" hidden novalidate>
+        <h3>Meeting invite</h3>
+        <label class="cp-field cp-full">
+          <span>Title</span>
+          <input name="title" type="text" required maxlength="120" value="${esc(`${c.company} / Planned check-in`)}" />
+        </label>
+        <label class="cp-field">
+          <span>Date</span>
+          <input name="date" type="date" required value="${nextWeekday()}" />
+        </label>
+        <label class="cp-field">
+          <span>Time</span>
+          <input name="time" type="time" required step="300" value="10:00" />
+        </label>
+        <label class="cp-field cp-full">
+          <span>Minutes</span>
+          <input name="minutes" type="number" required min="5" max="480" step="5" value="30" inputmode="numeric" />
+        </label>
+        <p class="cp-error cp-full" role="alert" hidden></p>
+        <p class="cp-to cp-full">Invite goes to ${esc(c.email)}</p>
+        <div class="cp-send cp-full">
+          <button class="btn btn-primary" type="submit" value="google">Send with Google Calendar</button>
+          <button class="btn" type="submit" value="outlook">Send with Outlook</button>
+        </div>
+      </form>
+    </div>`;
 }
 
-let dialog = null;
+let panel = null;
+let current = null;
 
-function ensureDialog() {
-  if (dialog && dialog.isConnected) return dialog;
-  dialog = document.createElement('dialog');
-  dialog.className = 'ct-dialog';
-  dialog.setAttribute('aria-labelledby', 'ct-title');
-  document.body.appendChild(dialog);
-
-  dialog.addEventListener('click', async (e) => {
-    if (e.target === dialog || e.target.closest('.ct-close')) { dialog.close(); return; }
-
-    const copy = e.target.closest('.ct-copy');
-    if (copy) {
-      const ok = await writeClipboard(copy.dataset.copy);
-      copy.textContent = ok ? 'Copied' : 'Copy failed';
-      setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
-      return;
-    }
-
-    // Slack has no link that finds someone by email, so without their Slack
-    // IDs we open Slack and copy their email to search with.
-    const slack = e.target.closest('.ct-slack');
-    if (slack && slack.getAttribute('href') === 'slack://open') {
-      const email = dialog.dataset.email;
-      const ok = await writeClipboard(email);
-      const hint = dialog.querySelector('.ct-hint');
-      if (hint) hint.textContent = ok ? `Opening Slack. Email copied: search for ${email}` : `Opening Slack. Search for ${email}`;
-    }
-  });
-  return dialog;
+function readForm(form) {
+  const f = new FormData(form);
+  const title = String(f.get('title') || '').trim();
+  const date = String(f.get('date') || '');
+  const time = String(f.get('time') || '');
+  const minutes = Number(f.get('minutes'));
+  if (!title) return { error: 'Add a title.', field: 'title' };
+  if (!date) return { error: 'Pick a date.', field: 'date' };
+  if (!time) return { error: 'Pick a time.', field: 'time' };
+  if (!Number.isFinite(minutes) || minutes < 5 || minutes > 480) return { error: 'Minutes must be between 5 and 480.', field: 'minutes' };
+  const [y, mo, d] = date.split('-').map(Number);
+  const [h, mi] = time.split(':').map(Number);
+  return { title, minutes, start: new Date(y, mo - 1, d, h, mi) };
 }
 
 async function writeClipboard(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
+function ensurePanel() {
+  if (panel && panel.isConnected) return panel;
+  panel = document.createElement('dialog');
+  panel.className = 'cp-panel';
+  panel.setAttribute('aria-labelledby', 'cp-title');
+  document.body.appendChild(panel);
+
+  panel.addEventListener('click', async (e) => {
+    if (e.target === panel || e.target.closest('.cp-close')) { panel.close(); return; }
+
+    const toggle = e.target.closest('.cp-invite-toggle');
+    if (toggle) {
+      const form = panel.querySelector('.cp-invite');
+      const open = form.hidden;
+      form.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) { form.querySelector('input[name="title"]').focus(); form.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      return;
+    }
+
+    // Slack has no link that finds someone by email, so without their Slack
+    // IDs we open Slack and copy their email to search with.
+    const slack = e.target.closest('.cp-slack');
+    if (slack && slack.getAttribute('href') === 'slack://open') {
+      const ok = await writeClipboard(current.email);
+      const hint = panel.querySelector('.cp-slack-hint');
+      hint.textContent = ok ? `Opening Slack. Their email is copied: search for ${current.email}.` : `Opening Slack. Search for ${current.email}.`;
+      hint.hidden = false;
+    }
+  });
+
+  panel.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const error = form.querySelector('.cp-error');
+    const r = readForm(form);
+    if (r.error) {
+      error.textContent = r.error;
+      error.hidden = false;
+      form.querySelector(`[name="${r.field}"]`).focus();
+      return;
+    }
+    error.hidden = true;
+    const links = inviteLinks(current, r);
+    const which = e.submitter?.value === 'outlook' ? 'outlook' : 'google';
+    window.open(links[which], '_blank', 'noopener');
+  });
+
+  return panel;
+}
+
 export function openContact(champion) {
-  const d = ensureDialog();
-  d.dataset.email = champion.email;
-  d.innerHTML = bodyHtml(champion);
-  d.showModal();
-  d.querySelector('.ct-close').focus();
+  current = champion;
+  const p = ensurePanel();
+  p.innerHTML = panelHtml(champion);
+  p.showModal();
+  p.querySelector('.cp-close').focus();
 }

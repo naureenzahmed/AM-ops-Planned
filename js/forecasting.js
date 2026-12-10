@@ -3,7 +3,7 @@
 // finished months show their full actual, the current month fills in as
 // it goes, later months show forecast only. It refreshes every minute.
 
-// SAMPLE DATA (made up) — replace with real figures (USD).
+// SAMPLE DATA (made up, hypothetical) — replace with real figures (USD).
 // `full` is the fake full-month actual; the current month shows the share
 // of it earned so far. Revenue grows 10x from January to November and
 // totals about $10M by Dec 10, 2026.
@@ -22,6 +22,12 @@ const MONTHS = [
   { m: 'Dec', full: 2420000, forecast: 2360000 },
 ];
 
+// Revenue for the same month a year earlier (drawn as the red line).
+const LAST_YEAR = [95000, 100000, 108000, 112000, 118000, 125000, 130000, 138000, 145000, 152000, 160000, 170000];
+
+// Headline revenue to date, as annual recurring revenue.
+const ARR = 10000000;
+
 const REFRESH_MS = 60 * 1000;
 let timer = null;
 
@@ -35,6 +41,7 @@ function snapshot(now = new Date()) {
   const months = MONTHS.map((d, i) => ({
     m: d.m,
     forecast: d.forecast,
+    lastYear: LAST_YEAR[i],
     actual: i < current ? d.full : i === current ? Math.round(d.full * elapsed) : null,
   }));
   return { year, current, months, now };
@@ -85,12 +92,15 @@ function chartSvg({ year, current, months }, W = 760) {
         <text class="axis${i === current ? ' now' : ''}" x="${cx}" y="${H - 8}" text-anchor="middle">${short ? d.m[0] : d.m}</text>
       </g>`;
     }).join('')}
+    <g class="ly" aria-hidden="true">
+      <path class="ly-line" d="${months.map((d, i) => `${i ? 'L' : 'M'}${padL + slot * i + slot / 2},${y(d.lastYear)}`).join(' ')}"/>
+      ${months.map((d, i) => `<circle class="ly-dot" cx="${padL + slot * i + slot / 2}" cy="${y(d.lastYear)}" r="${slot < 30 ? 3.5 : 4.5}"/>`).join('')}
+    </g>
   </svg>`;
 }
 
 function cardInner(snap) {
   const { year, current, months, now } = snap;
-  const ytd = months.reduce((s, d) => s + (d.actual ?? 0), 0);
   const closed = months.slice(0, current);
   const closedActual = closed.reduce((s, d) => s + d.actual, 0);
   const closedForecast = closed.reduce((s, d) => s + d.forecast, 0);
@@ -106,15 +116,17 @@ function cardInner(snap) {
         <div>
           <h2>Revenue by month, ${year}</h2>
           <p class="sub">Actual revenue to date against forecast</p>
+          <p class="hypo">* These numbers are hypothetical.</p>
         </div>
         <div class="legend">
           <span><i class="sw ac"></i>Actual</span>
           <span><i class="sw fc"></i>Forecast</span>
+          <span><i class="sw-line"></i>A year ago</span>
         </div>
       </div>
 
       <div class="kpis">
-        <div><span class="k-label">Revenue YTD</span><span class="k-val">${money(ytd)}</span></div>
+        <div><span class="k-label">Revenue to date</span><span class="k-val">${money(ARR).replace('.00M', 'M')} <small class="k-unit">ARR</small></span></div>
         <div><span class="k-label">Monthly revenue growth <small>${growth == null ? '' : `(Jan → ${last.m})`}</small></span>
           <span class="k-val">${growth == null ? '—' : `${growth.toFixed(1)}×`}</span></div>
         <div><span class="k-label">Full-year forecast</span><span class="k-val">${money(fullYear)}</span></div>
@@ -157,6 +169,7 @@ function bindChart(card, snap) {
       <strong>${d.m} ${year}${i === current ? ' · month to date' : ''}</strong>
       ${d.actual == null ? '' : `<div><i class="sw ac"></i>Actual <b>${moneyFull(d.actual)}</b></div>`}
       <div><i class="sw fc"></i>Forecast <b>${moneyFull(d.forecast)}</b></div>
+      <div><i class="sw-line"></i>${d.m} ${year - 1} <b>${moneyFull(d.lastYear)}</b></div>
       ${diff != null ? `<div class="muted">${diff >= 0 ? '+' : '−'}${moneyFull(Math.abs(diff))} vs forecast</div>` : ''}`;
     tip.hidden = false;
     wrap.querySelectorAll('.col').forEach((c) => c.classList.toggle('dim', c !== g));

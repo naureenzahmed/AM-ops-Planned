@@ -1,6 +1,8 @@
 // Activity mapping page: a dashboard of industries, one box each, with an
 // "Add an industry" button. Industries added here are kept in this browser.
 
+import { caseTypesView } from './case-types.js';
+
 // SAMPLE DATA (made up) — replace with real figures.
 const BASE_INDUSTRIES = [
   { name: 'Technology', accounts: 42, activities: 318, pipeline: 2400000 },
@@ -82,6 +84,8 @@ export function activityView() {
       <div class="ind-grid">${gridHtml()}</div>
       <p class="note">Sample data.</p>
     </section>
+
+    ${caseTypesView()}
 
     <dialog class="ind-dialog">
       <form method="dialog" class="ind-form">

@@ -3,6 +3,7 @@ import { customersView, bindCustomers } from './customers.js';
 import { activityView, bindActivity, ADD_INDUSTRY_BUTTON } from './activity.js';
 import { usersView, bindUsers } from './users.js';
 import { notesHtml, bindNotes } from './notes.js';
+import { assumptionsView } from './assumptions.js';
 
 const LOGO = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 21h20"/><path d="M6 17v-5M11 17V8M16 17v-7M21 17V5"/></svg>';
 
@@ -62,7 +63,7 @@ function render() {
         ${page === 'forecasting' ? forecastingView() + customersView()
           : page === 'activity' ? activityView()
           : page === 'users' ? usersView()
-          : page === 'home' ? ''
+          : page === 'home' ? assumptionsView()
           : '<div class="empty-view">Not built yet.</div>'}
       </main>
     </div>`;
