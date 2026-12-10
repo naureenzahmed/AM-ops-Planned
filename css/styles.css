@@ -1,0 +1,65 @@
+:root {
+  --bg: #f3f4f3;
+  --side: #f7f8f7;
+  --card: #ffffff;
+  --line: #e4e6e4;
+  --text: #1c2526;
+  --muted: #6b7372;
+  --faint: #959c9b;
+  --ink: #1d3a3f;
+  --radius: 22px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+
+/* ---------- App shell ---------- */
+.shell { display: grid; grid-template-columns: 296px 1fr; min-height: 100vh; }
+.side {
+  background: var(--side); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; padding: 26px 16px 20px;
+  position: sticky; top: 0; height: 100vh;
+}
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 10px; margin-bottom: 26px; text-decoration: none; font-weight: 500; font-size: 16px; }
+.brand svg { width: 26px; height: 26px; color: var(--text); }
+.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav a {
+  display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 14px;
+  text-decoration: none; font-size: 16px; border-left: 3px solid transparent;
+}
+.nav a:hover { background: rgba(0,0,0,.03); }
+.nav a.active { background: #fff; border-left-color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+.nav svg { width: 22px; height: 22px; flex-shrink: 0; }
+
+.main { padding: 40px 40px 80px; min-width: 0; }
+.main h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px; }
+.main.home h1 { font-size: 40px; }
+.empty-view { background: var(--card); border-radius: var(--radius); padding: 40px; color: var(--muted); margin-top: 24px; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--line);
+  border-radius: 999px; padding: 7px 14px; font-size: 14px; cursor: pointer;
+}
+
+/* ---------- Small screens ---------- */
+.menu-btn { display: none; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  .side { position: relative; height: auto; padding: 14px 16px; }
+  .brand { margin-bottom: 12px; padding-right: 96px; }
+  .menu-btn { display: inline-flex; position: absolute; right: 16px; top: 14px; }
+  .side .nav { display: none; }
+  .side.open .nav { display: flex; }
+  .main { padding: 24px 16px 60px; }
+  .main h1, .main.home h1 { font-size: 28px; }
+}
