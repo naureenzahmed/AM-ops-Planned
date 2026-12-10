@@ -1,6 +1,8 @@
 import { forecastingView, bindForecasting } from './forecasting.js';
 import { customersView, bindCustomers } from './customers.js';
-import { activityView, bindActivity } from './activity.js';
+import { activityView, bindActivity, ADD_STATE_BUTTON } from './activity.js';
+import { usersView, bindUsers } from './users.js';
+import { notesHtml, bindNotes } from './notes.js';
 
 const LOGO = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 21h20"/><path d="M6 17v-5M11 17V8M16 17v-7M21 17V5"/></svg>';
 
@@ -25,11 +27,6 @@ const PAGES = {
     label: 'Meetings and scheduling',
     color: '#c25a1f',
     icon: '<rect x="3" y="5" width="16" height="14" rx="2"/><path d="M3 9h16M7 3v4M15 3v4"/>',
-  },
-  design: {
-    label: 'Material design system',
-    color: '#5a3a8a',
-    icon: '<circle cx="7" cy="7" r="3.5"/><rect x="12" y="3.5" width="7" height="7" rx="1"/><path d="M7 12.5 10.5 19h-7Z"/><path d="M12 15.5h7"/>',
   },
 };
 
@@ -57,18 +54,23 @@ function render() {
         </nav>
       </aside>
       <main class="main ${page === 'home' ? 'home' : ''}">
-        ${page === 'home'
-          ? '<h1>Revenue Operations</h1>'
-          : page === 'forecasting'
-            ? `<h1>${PAGES[page].label}</h1>${forecastingView()}${customersView()}`
-            : page === 'activity'
-              ? activityView(PAGES[page].label)
-              : `<h1>${PAGES[page].label}</h1><div class="empty-view">Not built yet.</div>`}
+        <div class="page-head">
+          <h1>${page === 'home' ? 'Revenue Operations' : PAGES[page].label}</h1>
+          ${page === 'activity' ? ADD_STATE_BUTTON : ''}
+        </div>
+        ${notesHtml(page)}
+        ${page === 'forecasting' ? forecastingView() + customersView()
+          : page === 'activity' ? activityView()
+          : page === 'users' ? usersView()
+          : page === 'home' ? ''
+          : '<div class="empty-view">Not built yet.</div>'}
       </main>
     </div>`;
 
   if (page === 'forecasting') { bindForecasting(root); bindCustomers(root); }
   if (page === 'activity') bindActivity(root);
+  if (page === 'users') bindUsers(root);
+  bindNotes(root, page);
 
   const side = root.querySelector('.side');
   side.querySelector('.menu-btn').addEventListener('click', (e) => {
