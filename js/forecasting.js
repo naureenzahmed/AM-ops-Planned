@@ -5,20 +5,21 @@
 
 // SAMPLE DATA (made up) — replace with real figures (USD).
 // `full` is the fake full-month actual; the current month shows the share
-// of it earned so far. Totals come to about $10M by Dec 10, 2026.
+// of it earned so far. Revenue grows 10x from January to November and
+// totals about $10M by Dec 10, 2026.
 const MONTHS = [
-  { m: 'Jan', full: 760000, forecast: 740000 },
-  { m: 'Feb', full: 735000, forecast: 755000 },
-  { m: 'Mar', full: 830000, forecast: 790000 },
-  { m: 'Apr', full: 815000, forecast: 820000 },
-  { m: 'May', full: 870000, forecast: 845000 },
-  { m: 'Jun', full: 915000, forecast: 880000 },
-  { m: 'Jul', full: 890000, forecast: 905000 },
-  { m: 'Aug', full: 860000, forecast: 915000 },
-  { m: 'Sep', full: 960000, forecast: 940000 },
-  { m: 'Oct', full: 995000, forecast: 970000 },
-  { m: 'Nov', full: 1015000, forecast: 1000000 },
-  { m: 'Dec', full: 1140000, forecast: 1040000 },
+  { m: 'Jan', full: 205000, forecast: 205000 },
+  { m: 'Feb', full: 270000, forecast: 260000 },
+  { m: 'Mar', full: 320000, forecast: 330000 },
+  { m: 'Apr', full: 430000, forecast: 415000 },
+  { m: 'May', full: 510000, forecast: 530000 },
+  { m: 'Jun', full: 675000, forecast: 650000 },
+  { m: 'Jul', full: 790000, forecast: 830000 },
+  { m: 'Aug', full: 1060000, forecast: 1035000 },
+  { m: 'Sep', full: 1320000, forecast: 1305000 },
+  { m: 'Oct', full: 1630000, forecast: 1660000 },
+  { m: 'Nov', full: 2050000, forecast: 1990000 },
+  { m: 'Dec', full: 2420000, forecast: 2360000 },
 ];
 
 const REFRESH_MS = 60 * 1000;
@@ -91,6 +92,9 @@ function cardInner(snap) {
   const closedForecast = closed.reduce((s, d) => s + d.forecast, 0);
   const fullYear = months.reduce((s, d) => s + d.forecast, 0);
   const vs = closed.length ? (closedActual / closedForecast - 1) * 100 : null;
+  // Growth: last full month against January.
+  const last = closed[closed.length - 1];
+  const growth = closed.length > 1 ? last.actual / months[0].actual : null;
   const updated = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
   return `
@@ -107,6 +111,8 @@ function cardInner(snap) {
 
       <div class="kpis">
         <div><span class="k-label">Revenue YTD</span><span class="k-val">${money(ytd)}</span></div>
+        <div><span class="k-label">Monthly revenue growth <small>${growth == null ? '' : `(Jan → ${last.m})`}</small></span>
+          <span class="k-val">${growth == null ? '—' : `${growth.toFixed(1)}×`}</span></div>
         <div><span class="k-label">Full-year forecast</span><span class="k-val">${money(fullYear)}</span></div>
         <div><span class="k-label">YTD vs forecast <small>(closed months)</small></span>
           <span class="k-val">${vs == null ? '—' : `${vs >= 0 ? '+' : '−'}${Math.abs(vs).toFixed(1)}%`}</span></div>
