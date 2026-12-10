@@ -63,3 +63,48 @@ button { font: inherit; color: inherit; }
   .main { padding: 24px 16px 60px; }
   .main h1, .main.home h1 { font-size: 28px; }
 }
+
+/* ---------- Cards & revenue chart ---------- */
+:root { --actual: #1d5560; --forecast: #b9d3d6; }
+.card { background: var(--card); border-radius: var(--radius); padding: 28px 28px 20px; margin-top: 24px; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.card h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.card .sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.sw.ac { background: var(--actual); }
+.sw.fc { background: var(--forecast); }
+
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 22px 0 8px; }
+.kpis > div { border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.k-label { font-size: 13px; color: var(--muted); }
+.k-label small { color: var(--faint); font-size: 12px; }
+.k-val { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+
+.chart-wrap { position: relative; margin-top: 12px; }
+.rev-chart { width: 100%; height: auto; display: block; overflow: visible; }
+.rev-chart .grid { stroke: var(--line); stroke-width: 1; }
+.rev-chart .axis { fill: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.rev-chart .axis.now { fill: var(--text); font-weight: 600; }
+.rev-chart .fc { fill: var(--forecast); }
+.rev-chart .ac { fill: var(--actual); stroke: var(--card); stroke-width: 2; paint-order: stroke; }
+.rev-chart .hit { fill: transparent; }
+.rev-chart .col { cursor: default; transition: opacity .12s; }
+.rev-chart .col.dim { opacity: .45; }
+.tip {
+  position: absolute; top: -6px; transform: translateY(-100%); pointer-events: none;
+  background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.08); font-size: 13px; white-space: nowrap; z-index: 2;
+}
+.tip strong { display: block; margin-bottom: 4px; font-weight: 600; }
+.tip div { display: flex; align-items: center; gap: 6px; }
+.tip b { margin-left: auto; padding-left: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tip .muted { color: var(--muted); }
+.note { margin: 10px 0 0; font-size: 12px; color: var(--faint); }
+
+@media (max-width: 900px) {
+  .card { padding: 20px 16px 16px; }
+  .kpis { grid-template-columns: 1fr; }
+  .k-val { font-size: 20px; }
+}

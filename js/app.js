@@ -1,3 +1,5 @@
+import { forecastingView, bindForecasting } from './forecasting.js';
+
 const LOGO = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 21h20"/><path d="M6 17v-5M11 17V8M16 17v-7M21 17V5"/></svg>';
 
 // The pages in the side menu, in order. Each icon has its own colour.
@@ -55,9 +57,13 @@ function render() {
       <main class="main ${page === 'home' ? 'home' : ''}">
         ${page === 'home'
           ? '<h1>Revenue Operations</h1>'
-          : `<h1>${PAGES[page].label}</h1><div class="empty-view">Not built yet.</div>`}
+          : page === 'forecasting'
+            ? `<h1>${PAGES[page].label}</h1>${forecastingView()}`
+            : `<h1>${PAGES[page].label}</h1><div class="empty-view">Not built yet.</div>`}
       </main>
     </div>`;
+
+  if (page === 'forecasting') bindForecasting(root);
 
   const side = root.querySelector('.side');
   side.querySelector('.menu-btn').addEventListener('click', (e) => {
