@@ -18,8 +18,11 @@ const FILTER_FIELDS = Object.keys(DIMENSIONS).filter((f) => f !== 'month');
 
 const COLUMNS = [
   ['id', 'Case ID', 'text'], ['opened', 'Opened', 'date'],
-  ['practiceGroup', 'Practice group', 'text'], ['caseType', 'Case type', 'text'], ['valueTier', 'Tier', 'text'],
+  ['injuryDate', 'Injury date', 'date'],
+  ['practiceGroup', 'Practice group', 'text'], ['caseType', 'Case type', 'text'],
+  ['injuryType', 'Injury type', 'text'], ['injury', 'Injury', 'text'], ['valueTier', 'Tier', 'text'],
   ['clarity', 'Liability clarity', 'text'], ['coverage', 'Coverage', 'text'], ['stage', 'Stage', 'text'],
+  ['solDate', 'SOL deadline', 'date'], ['solDays', 'Days to SOL', 'sol'], ['solStatus', 'SOL status', 'text'],
   ['role', 'Handled by', 'text'], ['caseManager', 'Case manager', 'text'], ['department', 'Department', 'text'],
   ['theory', 'Theory of liability', 'text'], ['defendant', 'Defendant', 'text'], ['procedure', 'Procedure', 'text'],
   ['claim', 'Claim type', 'text'], ['court', 'Court', 'text'], ['state', 'State', 'text'], ['source', 'Marketing source', 'text'],
@@ -27,6 +30,7 @@ const COLUMNS = [
   ['fee', 'Fee', 'money'], ['marketingCost', 'Marketing cost', 'money'], ['daysOpen', 'Days open', 'num'],
   ['daysToDemand', 'Intake → demand (days)', 'num'], ['daysToSettle', 'Demand → settlement (days)', 'num'],
   ['touchpoints', 'Touchpoints', 'num'], ['responseHours', 'Avg response (hrs)', 'num1'],
+  ['solRule', 'SOL rule (sample)', 'text'],
 ];
 
 // ---------- Metrics (right-hand panel) ----------
@@ -39,6 +43,25 @@ function rowsHtml(rows, cols = 2) {
 }
 
 const METRICS = [
+  ['sol', 'Statute of limitations', (recs) => {
+    const open = recs.filter((c) => c.solDays != null);
+    const past = open.filter((c) => c.solDays < 0);
+    const u30 = open.filter((c) => c.solDays >= 0 && c.solDays < 30);
+    const u90 = open.filter((c) => c.solDays >= 0 && c.solDays < 90);
+    const by = {};
+    for (const c of [...u90, ...past]) by[c.caseManager] = (by[c.caseManager] || 0) + 1;
+    const list = Object.entries(by).sort((a, b) => b[1] - a[1]);
+    const max = Math.max(1, ...list.map(([, n]) => n));
+    return `
+      <div class="mt-trio">
+        <div class="${past.length ? 'sol-past' : ''}"><p class="mt-big">${past.length}</p><p class="mt-sub">Past due</p></div>
+        <div class="${u30.length ? 'sol-30' : ''}"><p class="mt-big">${u30.length}</p><p class="mt-sub">Under 30 days</p></div>
+        <div class="${u90.length ? 'sol-90' : ''}"><p class="mt-big">${u90.length}</p><p class="mt-sub">Under 90 days</p></div>
+      </div>
+      <p class="mt-sub">Open files not yet settled or filed · ${open.length} in view${open.length ? ` · closest deadline in ${num(Math.min(...open.map((c) => c.solDays)))} days` : ''}</p>
+      ${list.length ? `<p class="mt-sub mt-sublabel">Under 90 days or past due, by case manager</p><ul class="mt-bars">${list.map(([m, n]) => `<li><span>${esc(m)}</span><span class="mt-bar"><i class="hot" style="width:${(n / max) * 100}%"></i></span><b>${n}</b></li>`).join('')}</ul>` : ''}
+      <p class="mt-sub">Simplified sample rules by state and claim. Real deadlines have exceptions (minors, discovery rule, tolling) and need an attorney's check.</p>`;
+  }],
   ['caseload', 'Cases per case manager', (recs) => {
     const open = recs.filter(isOpenPreLit);
     const by = {};
@@ -166,6 +189,11 @@ function cell(c, [key, , type]) {
   if (type === 'date') return `<td class="nowrap">${dateFmt(v)}</td>`;
   if (type === 'money') return `<td class="num">${money(v)}</td>`;
   if (type === 'num') return `<td class="num">${v == null ? '' : num(v)}</td>`;
+  if (type === 'sol') {
+    if (v == null) return '<td class="num sh-muted">Met</td>';
+    const cls = v < 0 ? ' sol-past' : v < 30 ? ' sol-30' : v < 90 ? ' sol-90' : '';
+    return `<td class="num${cls}">${num(v)}</td>`;
+  }
   if (type === 'num1') return `<td class="num">${v == null ? '' : num(v, 1)}</td>`;
   return `<td>${esc(v)}</td>`;
 }

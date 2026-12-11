@@ -714,3 +714,14 @@ thead .sh-sticky { z-index: 4; background: #eef2f1; }
   .sh-scroll { max-height: 560px; }
 }
 .mt-warn { color: #8a5a00; }
+.sh-muted { color: var(--faint); }
+.sh-table td.sol-90, .mt-trio .sol-90 .mt-big { color: #8a5a00; font-weight: 600; }
+.sh-table td.sol-30, .mt-trio .sol-30 .mt-big { color: #b3261e; font-weight: 600; }
+.sh-table td.sol-past, .mt-trio .sol-past .mt-big { color: #fff; }
+.sh-table td.sol-past { background: #b3261e !important; font-weight: 600; }
+.mt-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mt-trio > div { border-radius: 10px; padding: 8px 10px; background: #f6f8f7; }
+.mt-trio .sol-past { background: #b3261e; }
+.mt-trio .sol-past .mt-sub { color: #fde8e6; }
+.mt-sublabel { margin-top: 10px; font-weight: 600; }
+.mt-bar i.hot { background: #b3261e; }

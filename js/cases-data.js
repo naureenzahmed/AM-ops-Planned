@@ -1,9 +1,9 @@
 // SAMPLE DATA: made-up personal injury cases for the pivot table and the
 // cases spreadsheet on Activity mapping. Each case carries the ways PI firms
-// sort their files: practice group and case type, value / severity tier,
+// sort their files: practice group and case type, injury type and injury, value / severity tier,
 // liability clarity, insurance coverage, stage, who handles it, department,
 // theory of liability, defendant type, procedural structure, claim type and
-// court, plus case manager, marketing source, medical specials, settlement,
+// court, statute of limitations deadline, plus case manager, marketing source, medical specials, settlement,
 // fee, marketing cost, timings and client communication. Cases are opened over the last two years, counted back from today,
 // and come out the same on every load that day. Replace with real cases.
 
@@ -42,6 +42,77 @@ const COURTS = ['State court', 'Federal court', "Workers' comp board"];
 const STATES = ['California', 'Texas', 'Florida', 'New York', 'Illinois', 'Georgia', 'Washington', 'Colorado'];
 const STATE_W = [30, 24, 18, 17, 12, 10, 8, 7];
 const NO_FAULT_STATES = ['Florida', 'New York'];
+
+// ---------- Statute of limitations (simplified sample rules) ----------
+// Real deadlines have exceptions (minors, discovery rule, tolling, notice
+// requirements) and must be checked by an attorney.
+const PI_YEARS = { California: 2, Texas: 2, Florida: 2, 'New York': 3, Illinois: 2, Georgia: 2, Washington: 3, Colorado: 2 };
+const DEATH_YEARS = { California: 2, Texas: 2, Florida: 2, 'New York': 2, Illinois: 2, Georgia: 2, Washington: 3, Colorado: 2 };
+const MEDMAL_YEARS = { California: 1, Texas: 2, Florida: 2, 'New York': 2.5, Illinois: 2, Georgia: 2, Washington: 3, Colorado: 2 };
+const WC_YEARS = { California: 1, Texas: 1, Florida: 2, 'New York': 2, Illinois: 3, Georgia: 1, Washington: 1, Colorado: 2 };
+const PIP_YEARS = { Florida: 5, 'New York': 6 };
+// Claims against government: notice-of-claim (or short filing) deadline, in days.
+const GOV_DAYS = { California: 182, Texas: 180, Florida: 1095, 'New York': 90, Illinois: 365, Georgia: 180, Washington: 1095, Colorado: 182 };
+const VEHICLE_GROUPS = ['Motor vehicle', 'Uninsured / underinsured motorist (UM/UIM)', 'Trucking / commercial vehicle'];
+
+// ---------- Injury type ----------
+const INJURY_TYPES = {
+  Physical: ['Soft tissue (whiplash, sprains)', 'Fractures', 'Traumatic brain injury', 'Spinal injury', 'Burns', 'Scarring / disfigurement', 'Amputation'],
+  Illness: ['Toxic exposure illness', 'Defective drug illness', 'Medical error illness'],
+  Psychological: ['PTSD', 'Anxiety', 'Depression', 'Emotional distress'],
+  'Aggravation of pre-existing condition': ['Aggravated pre-existing condition (eggshell plaintiff)'],
+  Death: ['Wrongful death', 'Survival action'],
+};
+const PHYSICAL_BY_TIER = [
+  [100, 0, 0, 0, 0, 0, 0],
+  [0, 70, 4, 10, 6, 10, 0],
+  [0, 40, 12, 30, 8, 7, 3],
+  [0, 5, 40, 30, 10, 5, 10],
+];
+
+function injuryFor(rand, group, caseType, tierIndex, claim) {
+  const P = INJURY_TYPES.Physical;
+  if (claim === 'Wrongful death' || claim === 'Survival action') return ['Death', claim];
+  if (caseType === 'Death case') return ['Death', 'Wrongful death'];
+  if (caseType === 'Brain injury') return ['Physical', 'Traumatic brain injury'];
+  if (caseType === 'Spinal cord injury') return ['Physical', 'Spinal injury'];
+  if (caseType === 'Pharmaceutical') return ['Illness', 'Defective drug illness'];
+  if (caseType === 'Toxic exposure' || caseType === 'Occupational illness') return ['Illness', 'Toxic exposure illness'];
+  if (caseType === 'Current MDL') return rand() < 0.6 ? ['Illness', 'Defective drug illness'] : ['Illness', 'Toxic exposure illness'];
+  if (group === 'Medical malpractice' && rand() < 0.55) return ['Illness', 'Medical error illness'];
+  if (group === 'Sexual abuse / institutional liability' || caseType === 'Abuse by staff') {
+    return rand() < 0.85 ? ['Psychological', pick(rand, INJURY_TYPES.Psychological, [45, 20, 20, 15])] : ['Physical', 'Scarring / disfigurement'];
+  }
+  // Some claims are emotional distress alone (e.g. a bystander who saw a family member hurt),
+  // and some make an existing condition worse.
+  const r = rand();
+  if (r < 0.04) return ['Psychological', pick(rand, INJURY_TYPES.Psychological, [30, 20, 15, 35])];
+  if (r < 0.04 + (tierIndex <= 1 ? 0.14 : 0.06)) return ['Aggravation of pre-existing condition', INJURY_TYPES['Aggravation of pre-existing condition'][0]];
+  return ['Physical', pick(rand, P, PHYSICAL_BY_TIER[tierIndex])];
+}
+
+export const SOL_STATUS = ['Past due', 'Under 30 days', '1–3 months', '3–6 months', '6–12 months', 'Over 1 year', 'Met (settled or suit filed)'];
+
+function solRule(state, group, claim, defendant) {
+  const yrs = (n) => (n === 1 ? '1 year' : `${n} years`);
+  if (group === "Workers' compensation") return { months: WC_YEARS[state] * 12, label: `${state} workers' comp claim · ${yrs(WC_YEARS[state])}` };
+  if (group === 'PIP / no-fault') return { months: PIP_YEARS[state] * 12, label: `${state} PIP / no-fault suit · ${yrs(PIP_YEARS[state])}` };
+  if (defendant === 'Government entity') return { days: GOV_DAYS[state], label: `${state} claim against government · ${GOV_DAYS[state]} days` };
+  if (group === 'Medical malpractice') return { months: MEDMAL_YEARS[state] * 12, label: `${state} medical malpractice · ${yrs(MEDMAL_YEARS[state])}` };
+  if (claim === 'Wrongful death') return { months: DEATH_YEARS[state] * 12, label: `${state} wrongful death · ${yrs(DEATH_YEARS[state])}` };
+  const n = state === 'Colorado' && VEHICLE_GROUPS.includes(group) ? 3 : PI_YEARS[state];
+  return { months: n * 12, label: `${state} personal injury${n !== PI_YEARS[state] ? ' (motor vehicle)' : ''} · ${yrs(n)}` };
+}
+
+function solStatus(days) {
+  if (days == null) return SOL_STATUS[6];
+  if (days < 0) return SOL_STATUS[0];
+  if (days < 30) return SOL_STATUS[1];
+  if (days < 90) return SOL_STATUS[2];
+  if (days < 182) return SOL_STATUS[3];
+  if (days < 365) return SOL_STATUS[4];
+  return SOL_STATUS[5];
+}
 const CASE_MANAGERS = ['Dana Whitfield', 'Marcus Reyes', 'Priya Natarajan', 'Leah Goldberg', 'Andre Thompson', 'Sofia Alvarez', 'Ben Carter', 'Hannah Kim'];
 const CM_W = [16, 15, 14, 13, 12, 11, 10, 9];
 const SOURCES = ['Google Ads', 'TV', 'Attorney referral', 'Former client referral', 'SEO / organic', 'Social media', 'Billboards'];
@@ -93,6 +164,8 @@ const MONTHS = (() => {
 export const DIMENSIONS = {
   practiceGroup: { label: 'Practice group', order: GROUPS.map((g) => g[0]) },
   caseType: { label: 'Case type', order: GROUPS.flatMap((g) => g[2]) },
+  injuryType: { label: 'Injury type', order: Object.keys(INJURY_TYPES) },
+  injury: { label: 'Injury', order: Object.values(INJURY_TYPES).flat() },
   valueTier: { label: 'Value / severity tier', order: TIERS },
   clarity: { label: 'Liability clarity', order: CLARITY },
   coverage: { label: 'Insurance coverage', order: COVERAGE },
@@ -105,6 +178,7 @@ export const DIMENSIONS = {
   claim: { label: 'Claim type', order: CLAIMS },
   court: { label: 'Court', order: COURTS },
   state: { label: 'State', order: STATES },
+  solStatus: { label: 'SOL deadline', order: SOL_STATUS },
   caseManager: { label: 'Case manager', order: CASE_MANAGERS },
   source: { label: 'Marketing source', order: SOURCES },
   month: { label: 'Month opened', order: MONTHS },
@@ -118,6 +192,7 @@ export const MEASURES = {
   fee: { label: 'Fee', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
   marketingCost: { label: 'Marketing cost', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
   daysOpen: { label: 'Days open', format: 'number', aggs: ['average', 'min', 'max', 'sum'] },
+  solDays: { label: 'Days to SOL (open files)', format: 'number', aggs: ['average', 'min', 'max', 'count'] },
   daysToDemand: { label: 'Days intake → demand', format: 'number', aggs: ['average', 'min', 'max'] },
   daysToSettle: { label: 'Days demand → settlement', format: 'number', aggs: ['average', 'min', 'max'] },
   touchpoints: { label: 'Client touchpoints', format: 'number', aggs: ['sum', 'average', 'min', 'max'] },
@@ -187,8 +262,6 @@ function build() {
     if (stage === 'Property damage' && !['Motor vehicle', 'Trucking / commercial vehicle', 'Uninsured / underinsured motorist (UM/UIM)'].includes(practiceGroup)) stage = 'Investigation';
     if (stage === 'Treating' && practiceGroup === 'Mass torts') stage = 'Records & bills';
 
-    const department = stage === 'Transferred to litigation' ? 'Litigation' : specialized ? 'Specialized team' : 'Pre-litigation';
-
     let court = 'State court';
     if (practiceGroup === "Workers' compensation") court = "Workers' comp board";
     else if (value > 75000) {
@@ -198,6 +271,24 @@ function build() {
 
     // PIP / no-fault claims only come from no-fault states.
     const state = practiceGroup === 'PIP / no-fault' ? pick(rand, NO_FAULT_STATES, [55, 45]) : pick(rand, STATES, STATE_W);
+
+    const [injuryType, injury] = injuryFor(rand, practiceGroup, caseType, TIERS.indexOf(valueTier), claim);
+
+    // Statute of limitations: runs from the injury, which comes a little before intake.
+    const injuryDate = new Date(opened.getFullYear(), opened.getMonth(), opened.getDate() - Math.round(Math.exp(Math.log(3) + rand() * Math.log(50))));
+    const rule = solRule(state, practiceGroup, claim, defendant);
+    const solDate = rule.days != null
+      ? new Date(injuryDate.getFullYear(), injuryDate.getMonth(), injuryDate.getDate() + rule.days)
+      : new Date(injuryDate.getFullYear(), injuryDate.getMonth() + rule.months, injuryDate.getDate());
+    const daysLeft = Math.round((solDate - t) / 864e5);
+    // Firms file suit before the deadline, so most open files that are near or past it have moved to litigation.
+    if (!SETTLED_STAGES.includes(stage) && stage !== 'Transferred to litigation' && stage !== 'Intake / sign-up') {
+      if ((daysLeft < 0 && rand() < 0.93) || (daysLeft < 60 && rand() < 0.45)) stage = 'Transferred to litigation';
+    }
+    const solMet = SETTLED_STAGES.includes(stage) || stage === 'Transferred to litigation';
+    const solDays = solMet ? null : daysLeft;
+
+    const department = stage === 'Transferred to litigation' ? 'Litigation' : specialized ? 'Specialized team' : 'Pre-litigation';
 
     // Timings, settlement and fee follow from how far the file has got.
     const at = STAGES.indexOf(stage);
@@ -211,7 +302,7 @@ function build() {
     const responseHours = Math.round(Math.exp(Math.log(2) + rand() * Math.log(14)) * 10) / 10;
 
     out.push({
-      opened, practiceGroup, caseType, valueTier,
+      opened, practiceGroup, caseType, injuryType, injury, valueTier,
       clarity: clear ? CLARITY[0] : CLARITY[1],
       coverage, stage, role: ROLE_BY_STAGE[stage], department,
       theory, defendant, procedure, claim, court, state,
@@ -222,6 +313,7 @@ function build() {
       fee: settled ? Math.round(settlement * FEE_SHARE) : null,
       marketingCost: Math.round(SOURCE_COST[source] * between([0.7, 1.3])),
       daysToDemand, daysToSettle, touchpoints, responseHours,
+      injuryDate, solDate, solDays, solStatus: solStatus(solDays), solRule: rule.label,
     });
   }
   out.sort((a, b) => a.opened - b.opened);
