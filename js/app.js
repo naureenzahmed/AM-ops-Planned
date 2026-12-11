@@ -4,6 +4,8 @@ import { activityView, bindActivity, ADD_INDUSTRY_BUTTON } from './activity.js';
 import { usersView, bindUsers } from './users.js';
 import { notesHtml, bindNotes } from './notes.js';
 import { assumptionsView } from './assumptions.js';
+import { teamView, bindTeam } from './team.js';
+import { casesView, bindCases } from './cases.js';
 
 const LOGO = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 21h20"/><path d="M6 17v-5M11 17V8M16 17v-7M21 17V5"/></svg>';
 
@@ -28,6 +30,16 @@ const PAGES = {
     label: 'Meetings and scheduling',
     color: '#c25a1f',
     icon: '<rect x="3" y="5" width="16" height="14" rx="2"/><path d="M3 9h16M7 3v4M15 3v4"/>',
+  },
+  cases: {
+    label: 'Cases overview',
+    color: '#8a6a1f',
+    icon: '<rect x="3" y="7" width="16" height="12" rx="2"/><path d="M8 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h16"/>',
+  },
+  bandwidth: {
+    label: 'Team bandwidth management',
+    color: '#5b3f8f',
+    icon: '<path d="M3 16a8 8 0 0 1 16 0"/><path d="M11 16l4-5"/><circle cx="11" cy="16" r="1.2"/>',
   },
 };
 
@@ -63,6 +75,8 @@ function render() {
         ${page === 'forecasting' ? forecastingView() + customersView()
           : page === 'activity' ? activityView()
           : page === 'users' ? usersView()
+          : page === 'cases' ? casesView()
+          : page === 'bandwidth' ? teamView()
           : page === 'home' ? assumptionsView()
           : '<div class="empty-view">Not built yet.</div>'}
       </main>
@@ -71,6 +85,8 @@ function render() {
   if (page === 'forecasting') { bindForecasting(root); bindCustomers(root); }
   if (page === 'activity') bindActivity(root);
   if (page === 'users') bindUsers(root);
+  if (page === 'cases') bindCases(root);
+  if (page === 'bandwidth') bindTeam(root);
   bindNotes(root, page);
 
   const side = root.querySelector('.side');
