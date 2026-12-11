@@ -12,6 +12,7 @@ const SHOW_AS = {
   pctTotal: '% of grand total',
   pctRow: '% of row total',
   pctCol: '% of column total',
+  lift: 'Correlation: vs. chance (×)',
 };
 
 const DEFAULT = {
@@ -56,6 +57,125 @@ const usedDims = () => [...state.filterFields, ...state.cols, ...state.rows];
 const zoneOf = (field) => (state.rows.includes(field) ? 'rows' : state.cols.includes(field) ? 'cols' : state.filterFields.includes(field) ? 'filters' : null);
 const valueName = () => `${AGG_LABEL[state.value.agg]} of ${MEASURES[state.value.measure].label}`;
 const pctAllowed = () => ['count', 'sum'].includes(state.value.agg);
+const liftAllowed = () => pctAllowed() && state.cols.length > 0 && state.rows.length > 0;
+
+// ---------- Correlation ----------
+// Cramér's V: how strongly two fields go together across the cases in view.
+// 0 = knowing one tells you nothing about the other, 1 = it tells you exactly.
+
+const filteredRecs = () => RECORDS.filter((r) => state.filterFields.every((f) => !state.filters[f] || state.filters[f].includes(r[f])));
+
+function cramersV(recs, a, b) {
+  const n = recs.length;
+  if (n < 2) return null;
+  const ra = new Map(); const cb = new Map(); const cell = new Map();
+  for (const r of recs) {
+    ra.set(r[a], (ra.get(r[a]) || 0) + 1);
+    cb.set(r[b], (cb.get(r[b]) || 0) + 1);
+    const k = `${r[a]}\u0001${r[b]}`;
+    cell.set(k, (cell.get(k) || 0) + 1);
+  }
+  if (ra.size < 2 || cb.size < 2) return null;
+  let chi = 0;
+  for (const [x, nx] of ra) {
+    for (const [y, ny] of cb) {
+      const e = (nx * ny) / n;
+      const o = cell.get(`${x}\u0001${y}`) || 0;
+      chi += ((o - e) ** 2) / e;
+    }
+  }
+  // Bias-corrected (Bergsma), so fields with many values don't look stronger than they are.
+  const r = ra.size; const k = cb.size;
+  const phi2 = Math.max(0, chi / n - ((k - 1) * (r - 1)) / (n - 1));
+  const rc = r - ((r - 1) ** 2) / (n - 1);
+  const kc = k - ((k - 1) ** 2) / (n - 1);
+  const d = Math.min(kc - 1, rc - 1);
+  return d > 0 ? Math.min(1, Math.sqrt(phi2 / d)) : null;
+}
+
+// Pairs that are tied together by how the fields are defined (one is a
+// sub-group or a direct consequence of the other), so a high score says
+// nothing new. They stay in the map but are marked and left out of the list.
+const BY_DEFINITION = new Set([
+  'caseType|practiceGroup', 'caseType|liabilityBasis', 'practiceGroup|liabilityBasis', 'theory|liabilityBasis',
+  'theory|duty', 'theory|breach', 'liabilityBasis|duty', 'liabilityBasis|breach', 'duty|breach',
+  'injury|injuryType', 'claim|injuryType', 'claim|injury',
+  'stage|role', 'stage|department', 'role|department', 'stage|damagesProof', 'stage|solStatus',
+  'practiceGroup|department', 'caseType|department', 'practiceGroup|court', 'caseType|court',
+  // Both follow from how old the case is / how far it has got.
+  'month|stage', 'month|damagesProof', 'month|solStatus', 'damagesProof|solStatus', 'role|damagesProof',
+  'department|damagesProof', 'role|solStatus', 'department|solStatus',
+]);
+const byDefinition = (a, b) => BY_DEFINITION.has(`${a}|${b}`) || BY_DEFINITION.has(`${b}|${a}`);
+
+const strength = (v, a, b) => (a && byDefinition(a, b) ? 'linked by definition' : v == null ? 'not enough data' : v >= 0.5 ? 'very strong' : v >= 0.3 ? 'strong' : v >= 0.2 ? 'moderate' : v >= 0.1 ? 'weak' : 'none');
+
+let matrixCache = { key: null, fields: [], v: {} };
+function correlationMatrix() {
+  const key = JSON.stringify([state.filterFields, state.filters]);
+  if (matrixCache.key === key) return matrixCache;
+  const recs = filteredRecs();
+  const fields = Object.keys(DIMENSIONS);
+  const v = {};
+  for (let i = 0; i < fields.length; i++) {
+    for (let j = i + 1; j < fields.length; j++) {
+      v[`${fields[i]}|${fields[j]}`] = v[`${fields[j]}|${fields[i]}`] = cramersV(recs, fields[i], fields[j]);
+    }
+  }
+  matrixCache = { key, fields, v, n: recs.length };
+  return matrixCache;
+}
+
+// Blue for strength, one hue light to dark.
+const vColor = (v) => (v == null ? 'transparent' : `rgba(43, 90, 160, ${(0.06 + 0.84 * v).toFixed(3)})`);
+// Lift: blue when more common than chance, red when less, white at 1×.
+function liftColor(x) {
+  if (x == null || !Number.isFinite(x)) return '';
+  const t = Math.max(-1, Math.min(1, Math.log2(Math.max(x, 0.01)) / 2));
+  if (Math.abs(t) < 0.06) return '';
+  return t > 0 ? `rgba(43, 90, 160, ${(0.08 + 0.5 * t).toFixed(3)})` : `rgba(196, 72, 48, ${(0.08 + 0.5 * -t).toFixed(3)})`;
+}
+
+function correlationHtml() {
+  const { fields, v, n } = correlationMatrix();
+  const pairs = [];
+  for (let i = 0; i < fields.length; i++) for (let j = i + 1; j < fields.length; j++) pairs.push([fields[i], fields[j], v[`${fields[i]}|${fields[j]}`]]);
+  const top = pairs.filter(([a, b, x]) => x != null && !byDefinition(a, b)).sort((a, b) => b[2] - a[2]).slice(0, 8);
+  const label = (f) => DIMENSIONS[f].label;
+  const current = state.rows[0] && state.cols[0] ? `${state.rows[0]}|${state.cols[0]}` : null;
+  return `
+    <section class="pv-corr" aria-labelledby="pv-corr-title">
+      <div class="pv-corr-head">
+        <div>
+          <h3 id="pv-corr-title">Correlation between fields</h3>
+          <p class="pv-hint">How strongly each pair of fields goes together across the ${n.toLocaleString('en-US')} cases in view (Cramér's V: 0 = unrelated, 1 = one tells you the other). Filters apply. Click a pair to open it in the table above.</p>
+        </div>
+        <div class="pv-legend" aria-hidden="true"><span>0</span><i class="pv-legend-v"></i><span>1</span></div>
+      </div>
+      <div class="pv-corr-body">
+        <div class="pv-top">
+          <h4>Strongest relationships</h4>
+          <ol>${top.map(([a, b, x]) => `
+            <li><button type="button" class="pv-pair" data-pair="${a}|${b}"><span>${esc(label(a))} <span aria-hidden="true">×</span><span class="sr"> and </span> ${esc(label(b))}</span><b style="--v:${vColor(x)}">${x.toFixed(2)}</b><small>${strength(x, a, b)}</small></button></li>`).join('')}
+          </ol>
+          <p class="pv-hint">Pairs that are linked by definition (like case type and practice group, or stage and who handles it) are left out of this list. Correlation shows what goes together, not what causes what.</p>
+        </div>
+        <div class="pv-matrix-scroll" tabindex="0" role="region" aria-label="Correlation map">
+          <table class="pv-matrix">
+            <thead><tr><th scope="col"><span class="sr">Field</span></th>${fields.map((f, i) => `<th scope="col" title="${esc(label(f))}"><abbr title="${esc(label(f))}">${i + 1}</abbr></th>`).join('')}</tr></thead>
+            <tbody>${fields.map((a, i) => `<tr><th scope="row"><span class="pv-mnum">${i + 1}</span>${esc(label(a))}</th>${fields.map((b) => {
+              if (a === b) return '<td class="pv-diag" aria-hidden="true"></td>';
+              const x = v[`${a}|${b}`];
+              const on = current === `${a}|${b}`;
+              const def = byDefinition(a, b);
+              return `<td><button type="button" class="pv-cell${on ? ' on' : ''}${def ? ' def' : ''}${x != null && x >= 0.5 ? ' dark' : ''}" data-pair="${a}|${b}" style="--v:${vColor(x)}" aria-label="${esc(label(a))} and ${esc(label(b))}: ${x == null ? 'not enough data' : `${x.toFixed(2)}, ${strength(x, a, b)}`}" title="${esc(label(a))} × ${esc(label(b))}: ${x == null ? '–' : x.toFixed(2)} (${strength(x, a, b)})">${x == null ? '' : Math.round(x * 100)}</button></td>`;
+            }).join('')}</tr>`).join('')}</tbody>
+          </table>
+        </div>
+      </div>
+      <p class="pv-hint">Numbers in the map are V × 100. Squares with a dashed border are linked by definition.</p>
+    </section>`;
+}
 
 // ---------- Pivot engine ----------
 
@@ -122,6 +242,7 @@ function compute() {
 
 function fmt(v, measure, agg) {
   if (v == null) return '';
+  if (state.showAs === 'lift') return `${v.toFixed(2)}×`;
   if (state.showAs !== 'value') return `${(v * 100).toFixed(1)}%`;
   if (agg === 'count') return Math.round(v).toLocaleString('en-US');
   if (MEASURES[measure].format === 'money') {
@@ -142,6 +263,11 @@ function tableHtml() {
   // Turn a raw value into what "Show values as" asks for.
   const shown = (v, prefix, col) => {
     if (v == null || showAs === 'value' || !pctAllowed()) return v;
+    if (showAs === 'lift') {
+      if (!liftAllowed() || col === TOTAL || !prefix.length) return null;
+      const expected = (get(prefix) * get([], col)) / grand;
+      return expected ? v / expected : null;
+    }
     const base = showAs === 'pctTotal' ? grand : showAs === 'pctRow' ? get(prefix) : get([], col);
     return base ? v / base : null;
   };
@@ -155,6 +281,10 @@ function tableHtml() {
     }
   }
   const heat = (v, isTotal) => {
+    if (showAs === 'lift') {
+      const c = !state.heat || isTotal ? '' : liftColor(v);
+      return c ? ` style="--heat-bg:${c}"` : '';
+    }
     if (!state.heat || isTotal || v == null || !maxCell) return '';
     return ` style="--heat:${(0.05 + 0.4 * (v / maxCell)).toFixed(3)}"`;
   };
@@ -199,13 +329,23 @@ function tableHtml() {
   }
 
   const filtered = state.filterFields.filter((f) => state.filters[f]).map((f) => `${DIMENSIONS[f].label}: ${state.filters[f].length} of ${orderOf(f).length}`);
-  const pctNote = showAs !== 'value' && !pctAllowed() ? ' · percentages need Sum or Count' : '';
+  const pctNote = showAs !== 'value' && !pctAllowed() ? ' · percentages need Sum or Count' : showAs === 'lift' && !liftAllowed() ? ' · correlation needs a Rows and a Columns field' : '';
+  const corrField = rows[rows.length - 1];
+  const vNow = corrField && cols[0] ? cramersV(recs, corrField, cols[0]) : null;
   const caption = `${valueName()}${rows.length ? ` by ${rows.map((f) => DIMENSIONS[f].label).join(' and ')}` : ''}${cols.length ? ` across ${DIMENSIONS[cols[0]].label}` : ''}`;
 
   return `
     <div class="pv-meta">
       <span>${recs.length.toLocaleString('en-US')} of ${RECORDS.length.toLocaleString('en-US')} cases${filtered.length ? ` · ${filtered.join(' · ')}` : ''}${pctNote}</span>
     </div>
+    ${corrField && cols[0] ? `
+    <div class="pv-corrline">
+      <span>Correlation between <b>${esc(DIMENSIONS[corrField].label)}</b> and <b>${esc(DIMENSIONS[cols[0]].label)}</b>:</span>
+      <span class="pv-vbadge" style="--v:${vColor(vNow)}">${vNow == null ? '–' : vNow.toFixed(2)}</span>
+      <span class="pv-strength">${strength(vNow, corrField, cols[0])}</span>
+      ${showAs === 'lift' ? '' : '<button type="button" class="pv-link" data-showlift>Show which values go together</button>'}
+    </div>
+    ${showAs === 'lift' && liftAllowed() ? '<p class="pv-liftnote"><i class="pv-sw up"></i>more common together than chance (above 1×) <i class="pv-sw down"></i>less common (below 1×). 1× means no link.</p>' : ''}` : ''}
     <div class="pv-scroll" tabindex="0" role="region" aria-label="Pivot table">
       <table class="pv-table">
         <caption>${esc(caption)}${showAs !== 'value' && pctAllowed() ? ` · ${SHOW_AS[showAs]}` : ''}</caption>
@@ -316,7 +456,7 @@ function panelHtml() {
         </div>
         <label class="pv-stack">
           <span>Show values as</span>
-          <select data-showas>${Object.entries(SHOW_AS).map(([k, l]) => `<option value="${k}" ${k === state.showAs ? 'selected' : ''} ${k !== 'value' && !pctAllowed() ? 'disabled' : ''}>${l}</option>`).join('')}</select>
+          <select data-showas>${Object.entries(SHOW_AS).map(([k, l]) => `<option value="${k}" ${k === state.showAs ? 'selected' : ''} ${(k !== 'value' && !pctAllowed()) || (k === 'lift' && !liftAllowed()) ? 'disabled' : ''}>${l}</option>`).join('')}</select>
         </label>
       </div>
     </div>
@@ -375,6 +515,7 @@ export function pivotView() {
         <aside class="pv-panel" id="pv-panel" aria-label="PivotTable fields"></aside>
         <div class="pv-main"></div>
       </div>
+      <div class="pv-corr-wrap"></div>
       <p class="note">Sample data. These numbers are hypothetical.</p>
     </section>`;
 }
@@ -384,16 +525,23 @@ export function bindPivot(root) {
   if (!card) return;
   const panel = card.querySelector('.pv-panel');
   const main = card.querySelector('.pv-main');
+  const corrWrap = card.querySelector('.pv-corr-wrap');
   const toggle = card.querySelector('.pv-panel-toggle');
 
   const render = () => {
     panel.innerHTML = panelHtml();
     main.innerHTML = tableHtml();
+    corrWrap.innerHTML = correlationHtml();
     card.classList.toggle('pv-collapsed', !state.panelOpen);
     toggle.setAttribute('aria-expanded', String(state.panelOpen));
     toggle.textContent = state.panelOpen ? 'Hide fields' : 'Show fields';
   };
-  const update = (fn) => { fn(); save(); render(); };
+  const update = (fn) => {
+    fn();
+    if (state.showAs === 'lift' && !liftAllowed()) state.showAs = 'value';
+    save();
+    render();
+  };
 
   toggle.addEventListener('click', () => update(() => { state.panelOpen = !state.panelOpen; }));
 
@@ -467,7 +615,23 @@ export function bindPivot(root) {
     });
   });
 
-  main.addEventListener('click', (e) => {
+  card.addEventListener('click', (e) => {
+    if (!main.contains(e.target) && !corrWrap.contains(e.target)) return;
+    const pair = e.target.closest('[data-pair]');
+    if (pair) {
+      const [a, b] = pair.dataset.pair.split('|');
+      update(() => {
+        state.filterFields = state.filterFields.filter((f) => f !== a && f !== b);
+        delete state.filters[a]; delete state.filters[b];
+        state.rows = [a]; state.cols = [b];
+        state.value = { measure: 'cases', agg: 'count' };
+        state.showAs = 'lift';
+      });
+      card.querySelector('.pv-main')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      card.querySelector('.pv-scroll')?.focus({ preventScroll: true });
+      return;
+    }
+    if (e.target.closest('[data-showlift]')) { update(() => { if (!pctAllowed()) state.value = { measure: 'cases', agg: 'count' }; state.showAs = 'lift'; }); return; }
     const t = e.target.closest('[data-toggle]');
     if (!t) return;
     const v = t.dataset.toggle;
