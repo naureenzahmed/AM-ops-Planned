@@ -1,6 +1,6 @@
 import { forecastingView, bindForecasting } from './forecasting.js';
 import { customersView, bindCustomers } from './customers.js';
-import { activityView, bindActivity, ADD_INDUSTRY_BUTTON } from './activity.js';
+import { activityView, bindActivity, ADD_STATE_BUTTON } from './activity.js';
 import { usersView, bindUsers } from './users.js';
 import { notesHtml, bindNotes } from './notes.js';
 import { assumptionsView } from './assumptions.js';
@@ -69,7 +69,7 @@ function render() {
       <main class="main ${page === 'home' ? 'home' : ''}">
         <div class="page-head">
           <h1>${page === 'home' ? 'Revenue Operations' : PAGES[page].label}</h1>
-          ${page === 'activity' ? ADD_INDUSTRY_BUTTON : ''}
+          ${page === 'activity' ? ADD_STATE_BUTTON : ''}
         </div>
         ${notesHtml(page)}
         ${page === 'forecasting' ? forecastingView() + customersView()
