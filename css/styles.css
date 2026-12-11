@@ -770,3 +770,4 @@ thead .sh-sticky { z-index: 4; background: #eef2f1; }
 @media (max-width: 1200px) { .pv-corr-body { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .pv-corr-head { flex-direction: column; } }
 .pv-cell.def { box-shadow: inset 0 0 0 1.5px rgba(29, 58, 63, .55); background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,.35) 4px 6px); }
+.sh-more { position: sticky; left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }

@@ -28,7 +28,7 @@ const CLARITY = ['Clear liability', 'Disputed liability'];
 const COVERAGE = ['Policy limits case', 'Adequate coverage', 'Coverage issues', 'UM/UIM'];
 const STAGES = ['Intake / sign-up', 'Investigation', 'Property damage', 'Treating', 'Records & bills', 'Demand', 'Negotiation', 'Settlement', 'Liens & disbursement', 'Closed', 'Transferred to litigation'];
 // How long files tend to sit in each stage (Treating is the longest).
-const STAGE_TIME = [2, 4, 2, 18, 8, 6, 10, 5, 6, 39];
+const STAGE_TIME = [3, 5, 4, 18, 8, 6, 10, 5, 6, 35];
 const ROLES = ['Intake specialist', 'Case manager', 'Records specialist', 'Demand writer', 'Negotiator', 'Lien resolution specialist', 'Supervising attorney'];
 const ROLE_BY_STAGE = {
   'Intake / sign-up': 'Intake specialist', Investigation: 'Case manager', 'Property damage': 'Case manager', Treating: 'Case manager',
@@ -66,10 +66,10 @@ const INJURY_TYPES = {
   Death: ['Wrongful death', 'Survival action'],
 };
 const PHYSICAL_BY_TIER = [
-  [80, 0, 0, 0, 0, 0, 0, 20, 0],
-  [0, 62, 4, 10, 6, 8, 0, 6, 4],
-  [0, 35, 12, 28, 8, 6, 3, 0, 8],
-  [0, 5, 38, 28, 10, 4, 9, 0, 6],
+  [70, 4, 2, 2, 3, 3, 0, 14, 2],
+  [6, 52, 5, 10, 7, 8, 1, 6, 5],
+  [2, 32, 12, 26, 8, 6, 4, 2, 8],
+  [1, 6, 36, 26, 10, 5, 10, 1, 6],
 ];
 
 function injuryFor(rand, group, caseType, tierIndex, claim) {
@@ -80,8 +80,9 @@ function injuryFor(rand, group, caseType, tierIndex, claim) {
   if (caseType === 'Spinal cord injury') return ['Physical', 'Spinal injury'];
   if (caseType === 'Pharmaceutical') return ['Illness', 'Defective drug illness'];
   if (caseType === 'Toxic exposure' || caseType === 'Occupational illness') return ['Illness', 'Toxic exposure illness'];
+  if (caseType === 'Current MDL' && rand() < 0.15) return ['Illness', 'Contaminated product illness'];
   if (caseType === 'Current MDL') return rand() < 0.6 ? ['Illness', 'Defective drug illness'] : ['Illness', 'Toxic exposure illness'];
-  if (caseType === 'Defective product' && rand() < 0.35) return ['Illness', 'Contaminated product illness'];
+  if (caseType === 'Defective product' && rand() < 0.5) return ['Illness', 'Contaminated product illness'];
   if (group === 'Medical malpractice' && rand() < 0.55) return ['Illness', 'Medical error illness'];
   if (caseType === 'False imprisonment') return ['Psychological', pick(rand, INJURY_TYPES.Psychological, [25, 25, 10, 40])];
   if ((caseType === 'Assault' || caseType === 'Battery') && rand() < 0.3) return ['Psychological', pick(rand, INJURY_TYPES.Psychological, [50, 20, 10, 20])];
@@ -91,8 +92,8 @@ function injuryFor(rand, group, caseType, tierIndex, claim) {
   // Some claims are emotional distress alone (e.g. a bystander who saw a family member hurt),
   // and some make an existing condition worse.
   const r = rand();
-  if (r < 0.04) return ['Psychological', pick(rand, INJURY_TYPES.Psychological, [30, 20, 15, 35])];
-  if (r < 0.04 + (tierIndex <= 1 ? 0.14 : 0.06)) return ['Aggravation of pre-existing condition', INJURY_TYPES['Aggravation of pre-existing condition'][0]];
+  if (r < 0.07) return ['Psychological', pick(rand, INJURY_TYPES.Psychological, [30, 20, 15, 35])];
+  if (r < 0.07 + (tierIndex <= 1 ? 0.14 : 0.06)) return ['Aggravation of pre-existing condition', INJURY_TYPES['Aggravation of pre-existing condition'][0]];
   return ['Physical', pick(rand, P, PHYSICAL_BY_TIER[tierIndex])];
 }
 
@@ -179,20 +180,20 @@ export const SETTLED_STAGES = ['Settlement', 'Liens & disbursement', 'Closed'];
 // [practice group, share of cases, case types, case type weights, tier weights,
 //  liability theory weights, defendant weights, clear-liability chance, specialized team?]
 const GROUPS = [
-  ['Motor vehicle', 30, ['Auto accident', 'Motorcycle accident', 'Pedestrian accident', 'Bicycle accident', 'Rideshare accident'], [62, 10, 10, 8, 10], [55, 25, 15, 5], [85, 15, 0, 0], [80, 15, 0, 0, 5], 0.7, false],
-  ['Uninsured / underinsured motorist (UM/UIM)', 8, ['UM claim', 'UIM claim'], [45, 55], [40, 30, 22, 8], [90, 10, 0, 0], [0, 100, 0, 0, 0], 0.65, false],
-  ['PIP / no-fault', 6, ['PIP claim', 'No-fault benefits'], [60, 40], [80, 15, 5, 0], [0, 0, 100, 0], [0, 100, 0, 0, 0], 1, false],
-  ['Trucking / commercial vehicle', 6, ['Small commercial vehicle', 'Delivery van', 'Tractor-trailer'], [45, 35, 20], [15, 30, 35, 20], [60, 40, 0, 0], [0, 92, 0, 0, 8], 0.55, false],
-  ['Premises liability', 13, ['Slip and fall', 'Trip and fall', 'Dog bite', 'Negligent security', 'Pool accident'], [40, 22, 22, 10, 6], [45, 30, 20, 5], [85, 10, 0, 5], [30, 65, 0, 0, 5], 0.35, false],
-  ['Medical malpractice', 5, ['Birth injury', 'Surgical error', 'Misdiagnosis'], [25, 35, 40], [0, 20, 45, 35], [92, 8, 0, 0], [0, 0, 95, 0, 5], 0.15, true],
-  ['Nursing home abuse & neglect', 3, ['Bedsores and neglect', 'Falls in care', 'Abuse by staff'], [40, 40, 20], [10, 40, 30, 20], [70, 20, 0, 10], [0, 10, 90, 0, 0], 0.4, false],
-  ['Product liability', 4, ['Defective product', 'Auto defect', 'Medical device'], [45, 30, 25], [5, 30, 40, 25], [10, 10, 80, 0], [0, 5, 0, 95, 0], 0.3, true],
-  ['Mass torts', 7, ['Pharmaceutical', 'Toxic exposure', 'Current MDL'], [40, 25, 35], [20, 40, 30, 10], [30, 20, 50, 0], [0, 0, 0, 100, 0], 0.4, true],
-  ["Workers' compensation", 6, ['Workplace injury', 'Occupational illness'], [80, 20], [50, 30, 17, 3], [0, 0, 100, 0], [0, 100, 0, 0, 0], 1, false],
-  ['Catastrophic injury / wrongful death', 5, ['Brain injury', 'Spinal cord injury', 'Death case'], [35, 25, 40], [0, 0, 10, 90], [75, 25, 0, 0], [40, 45, 5, 5, 5], 0.5, true],
-  ['Sexual abuse / institutional liability', 2, ['Institutional abuse', 'School or youth program abuse'], [55, 45], [10, 40, 25, 25], [20, 0, 0, 80], [10, 50, 10, 0, 30], 0.3, true],
-  ['Intentional torts', 2, ['Assault', 'Battery', 'False imprisonment'], [35, 45, 20], [30, 40, 20, 10], [0, 0, 0, 100], [70, 25, 0, 0, 5], 0.5, false],
-  ['Specialty niches', 2, ['Aviation', 'Maritime', 'Premises security', 'Civil rights', 'Explosion / dangerous activity'], [22, 26, 22, 16, 14], [5, 30, 35, 30], [70, 15, 10, 5], [10, 55, 0, 10, 25], 0.35, true],
+  ['Motor vehicle', 24, ['Auto accident', 'Motorcycle accident', 'Pedestrian accident', 'Bicycle accident', 'Rideshare accident'], [46, 14, 14, 12, 14], [55, 25, 15, 5], [85, 15, 0, 0], [80, 15, 0, 0, 5], 0.7, false],
+  ['Uninsured / underinsured motorist (UM/UIM)', 7, ['UM claim', 'UIM claim'], [45, 55], [40, 30, 22, 8], [90, 10, 0, 0], [0, 100, 0, 0, 0], 0.65, false],
+  ['PIP / no-fault', 5, ['PIP claim', 'No-fault benefits'], [55, 45], [75, 18, 7, 0], [0, 0, 100, 0], [0, 100, 0, 0, 0], 1, false],
+  ['Trucking / commercial vehicle', 6, ['Small commercial vehicle', 'Delivery van', 'Tractor-trailer'], [36, 32, 32], [15, 30, 35, 20], [60, 40, 0, 0], [3, 87, 0, 2, 8], 0.55, false],
+  ['Premises liability', 10, ['Slip and fall', 'Trip and fall', 'Dog bite', 'Negligent security', 'Pool accident'], [30, 22, 20, 15, 13], [45, 30, 20, 5], [83, 10, 2, 5], [30, 62, 0, 0, 8], 0.35, false],
+  ['Medical malpractice', 6, ['Birth injury', 'Surgical error', 'Misdiagnosis'], [30, 35, 35], [4, 20, 43, 33], [90, 10, 0, 0], [3, 3, 88, 0, 6], 0.15, true],
+  ['Nursing home abuse & neglect', 5, ['Bedsores and neglect', 'Falls in care', 'Abuse by staff'], [36, 36, 28], [10, 40, 30, 20], [68, 20, 0, 12], [2, 12, 84, 0, 2], 0.4, false],
+  ['Product liability', 5, ['Defective product', 'Auto defect', 'Medical device'], [36, 32, 32], [8, 30, 38, 24], [10, 10, 80, 0], [0, 8, 0, 92, 0], 0.3, true],
+  ['Mass torts', 6, ['Pharmaceutical', 'Toxic exposure', 'Current MDL'], [36, 30, 34], [20, 40, 30, 10], [30, 20, 50, 0], [0, 3, 2, 92, 3], 0.4, true],
+  ["Workers' compensation", 5, ['Workplace injury', 'Occupational illness'], [70, 30], [50, 30, 17, 3], [0, 0, 100, 0], [0, 100, 0, 0, 0], 1, false],
+  ['Catastrophic injury / wrongful death', 5, ['Brain injury', 'Spinal cord injury', 'Death case'], [34, 30, 36], [2, 6, 22, 70], [72, 26, 0, 2], [38, 44, 6, 6, 6], 0.5, true],
+  ['Sexual abuse / institutional liability', 4, ['Institutional abuse', 'School or youth program abuse'], [52, 48], [10, 40, 25, 25], [20, 3, 0, 77], [12, 48, 12, 0, 28], 0.3, true],
+  ['Intentional torts', 5, ['Assault', 'Battery', 'False imprisonment'], [34, 38, 28], [30, 40, 20, 10], [4, 4, 0, 92], [62, 30, 0, 0, 8], 0.5, false],
+  ['Specialty niches', 7, ['Aviation', 'Maritime', 'Premises security', 'Civil rights', 'Explosion / dangerous activity'], [20, 20, 20, 20, 20], [5, 30, 35, 30], [68, 15, 10, 7], [10, 50, 3, 12, 25], 0.35, true],
 ];
 // Exceptions by case type.
 const THEORY_BY_TYPE = { 'Explosion / dangerous activity': [5, 5, 90, 0], 'Dog bite': [5, 5, 90, 0], 'Abuse by staff': [10, 10, 0, 80], 'Civil rights': [30, 10, 0, 60] };
@@ -231,7 +232,7 @@ export const DIMENSIONS = {
   liabilityBasis: { label: 'Liability basis', order: LIABILITY_BASIS },
   duty: { label: 'Duty', order: ELEMENT },
   breach: { label: 'Breach', order: ELEMENT },
-  causation: { label: 'Causation', order: ELEMENT },
+  causation: { label: 'Causation', order: ELEMENT.slice(0, 2) },
   damagesProof: { label: 'Damages (proof)', order: DAMAGES_PROOF },
   defendant: { label: 'Defendant type', order: DEFENDANTS },
   procedure: { label: 'Procedural structure', order: PROCEDURES },
@@ -285,7 +286,7 @@ function build() {
   const rand = rnd(20261211);
   const t = today0();
   const out = [];
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; i < 4000; i++) {
     const g = pick(rand, GROUPS, GROUPS.map((x) => x[1]));
     const [practiceGroup, , types, typeW, tierW, theoryW, defW, clearChance, specialized] = g;
     const caseType = pick(rand, types, typeW);
@@ -299,12 +300,13 @@ function build() {
       : pick(rand, COVERAGE, COVERAGE_BY_TIER[valueTier]);
 
     let claim = 'Personal injury';
-    if (caseType === 'Death case') claim = pick(rand, CLAIMS, [0, 70, 30]);
+    if (caseType === 'Death case') claim = pick(rand, CLAIMS, [0, 58, 42]);
     else if (practiceGroup === 'Nursing home abuse & neglect') claim = pick(rand, CLAIMS, [80, 15, 5]);
     else if (practiceGroup === 'Medical malpractice' || practiceGroup.startsWith('Trucking')) claim = pick(rand, CLAIMS, [90, 7, 3]);
 
-    const procedure = practiceGroup === 'Mass torts' ? pick(rand, PROCEDURES, [0, 92, 8])
-      : practiceGroup === 'Product liability' ? pick(rand, PROCEDURES, [90, 5, 5])
+    const procedure = practiceGroup === 'Mass torts' ? pick(rand, PROCEDURES, [0, 85, 15])
+      : practiceGroup === 'Nursing home abuse & neglect' || caseType === 'Civil rights' ? pick(rand, PROCEDURES, [90, 0, 10])
+      : practiceGroup === 'Product liability' ? pick(rand, PROCEDURES, [84, 8, 8])
       : 'Single event';
 
     const between = ([a, b]) => a + rand() * (b - a);
@@ -340,7 +342,7 @@ function build() {
     const [injuryType, injury] = injuryFor(rand, practiceGroup, caseType, TIERS.indexOf(valueTier), claim);
 
     // Statute of limitations: runs from the injury, which comes a little before intake.
-    const injuryDate = new Date(opened.getFullYear(), opened.getMonth(), opened.getDate() - Math.round(Math.exp(Math.log(3) + rand() * Math.log(50))));
+    const injuryDate = new Date(opened.getFullYear(), opened.getMonth(), opened.getDate() - (rand() < 0.08 ? Math.round(between([200, 520])) : Math.round(Math.exp(Math.log(3) + rand() * Math.log(50)))));
     const rule = solRule(state, practiceGroup, claim, defendant);
     const solDate = rule.days != null
       ? new Date(injuryDate.getFullYear(), injuryDate.getMonth(), injuryDate.getDate() + rule.days)
@@ -348,7 +350,7 @@ function build() {
     const daysLeft = Math.round((solDate - t) / 864e5);
     // Firms file suit before the deadline, so most open files that are near or past it have moved to litigation.
     if (!SETTLED_STAGES.includes(stage) && stage !== 'Transferred to litigation' && stage !== 'Intake / sign-up') {
-      if ((daysLeft < 0 && rand() < 0.93) || (daysLeft < 60 && rand() < 0.45)) stage = 'Transferred to litigation';
+      if ((daysLeft < 0 && rand() < 0.8) || (daysLeft < 60 && rand() < 0.3)) stage = 'Transferred to litigation';
     }
     const solMet = SETTLED_STAGES.includes(stage) || stage === 'Transferred to litigation';
     const solDays = solMet ? null : daysLeft;

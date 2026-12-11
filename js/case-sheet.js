@@ -138,7 +138,9 @@ const state = {
   filters: {},            // field -> array of chosen values (missing = all)
   sort: { key: 'opened', dir: -1 },
   metrics: METRICS.map(([k]) => k),
+  limit: 300,             // rows drawn so far; more are added with "Show more"
 };
+const PAGE = 300;
 
 function visible() {
   const { from, to } = state.range;
@@ -207,14 +209,15 @@ function sheetHtml(rows) {
     const aria = sorted ? (dir === 1 ? 'ascending' : 'descending') : 'none';
     return `<th scope="col" aria-sort="${aria}" class="${type !== 'text' && type !== 'date' ? 'num' : ''}${k === 'id' ? ' sh-sticky' : ''}"><button type="button" data-sort="${k}">${esc(label)}<span class="sh-arrow" aria-hidden="true">${sorted ? (dir === 1 ? '▲' : '▼') : '↕'}</span></button></th>`;
   }).join('');
-  const body = rows.map((c, i) => `<tr><td class="sh-rownum" aria-hidden="true">${i + 1}</td>${COLUMNS.map((col) => (col[0] === 'id' ? `<th scope="row" class="sh-sticky">${esc(c.id)}</th>` : cell(c, col))).join('')}</tr>`).join('');
+  const body = rows.slice(0, state.limit).map((c, i) => `<tr><td class="sh-rownum" aria-hidden="true">${i + 1}</td>${COLUMNS.map((col) => (col[0] === 'id' ? `<th scope="row" class="sh-sticky">${esc(c.id)}</th>` : cell(c, col))).join('')}</tr>`).join('');
   return `
     <table class="sh-table">
       <caption class="sr">Cases ${esc(rangeLabel(state.range))}, sorted by ${esc(COLUMNS.find((c) => c[0] === key)[1])}</caption>
       <thead><tr><th class="sh-rownum sh-corner" aria-hidden="true"></th>${head}</tr></thead>
       <tbody>${body}</tbody>
     </table>
-    ${rows.length ? '' : '<p class="sh-empty">No cases match this period and these filters.</p>'}`;
+    ${rows.length ? '' : '<p class="sh-empty">No cases match this period and these filters.</p>'}
+    ${rows.length > state.limit ? `<div class="sh-more"><span>Showing ${state.limit.toLocaleString('en-US')} of ${rows.length.toLocaleString('en-US')} rows</span><button type="button" class="btn btn-small" data-more>Show ${Math.min(PAGE, rows.length - state.limit).toLocaleString('en-US')} more</button><button type="button" class="btn btn-small" data-all>Show all</button></div>` : ''}`;
 }
 
 function metricsHtml(rows) {
@@ -265,10 +268,11 @@ export function bindCaseSheet(root) {
   const meta = card.querySelector('.sh-meta');
   const sub = card.querySelector('.sh-sub');
 
-  const refresh = () => {
+  const refresh = (keepLimit = false) => {
+    if (!keepLimit) state.limit = PAGE;
     const rows = visible();
     sub.textContent = `Every case opened ${rangeLabel(state.range)}. Click a column to sort.`;
-    meta.textContent = `${rows.length.toLocaleString('en-US')} cases · ${COLUMNS.length} columns`;
+    meta.textContent = `${rows.length.toLocaleString('en-US')} cases · ${COLUMNS.length} columns${rows.length > state.limit ? ` · first ${state.limit.toLocaleString('en-US')} rows shown, the metrics and CSV use all of them` : ''}`;
     scroll.innerHTML = sheetHtml(rows);
     panel.innerHTML = metricsHtml(rows);
   };
@@ -345,7 +349,9 @@ export function bindCaseSheet(root) {
       card.querySelector(`[data-sort="${k}"]`)?.focus({ preventScroll: true });
       return;
     }
-    if (e.target.closest('.sh-csv')) downloadCsv();
+    if (e.target.closest('.sh-csv')) { downloadCsv(); return; }
+    if (e.target.closest('[data-more]')) { const top = scroll.scrollTop; state.limit += PAGE; refresh(true); scroll.scrollTop = top; return; }
+    if (e.target.closest('[data-all]')) { const top = scroll.scrollTop; state.limit = Infinity; refresh(true); scroll.scrollTop = top; }
   });
 
   card.addEventListener('change', (e) => {
