@@ -1,6 +1,8 @@
 // SAMPLE DATA: made-up personal injury cases for the pivot table and the
 // cases spreadsheet on Activity mapping. Each case carries the ways PI firms
-// sort their files: practice group and case type, injury type and injury, value / severity tier,
+// sort their files: practice group and case type, injury type and injury,
+// damages claimed, the negligence elements (duty, breach, causation,
+// damages), liability basis, value / severity tier,
 // liability clarity, insurance coverage, stage, who handles it, department,
 // theory of liability, defendant type, procedural structure, claim type and
 // court, statute of limitations deadline, plus case manager, marketing source, medical specials, settlement,
@@ -57,17 +59,17 @@ const VEHICLE_GROUPS = ['Motor vehicle', 'Uninsured / underinsured motorist (UM/
 
 // ---------- Injury type ----------
 const INJURY_TYPES = {
-  Physical: ['Soft tissue (whiplash, sprains)', 'Fractures', 'Traumatic brain injury', 'Spinal injury', 'Burns', 'Scarring / disfigurement', 'Amputation'],
-  Illness: ['Toxic exposure illness', 'Defective drug illness', 'Medical error illness'],
+  Physical: ['Soft tissue (whiplash, sprains)', 'Fractures', 'Traumatic brain injury', 'Spinal injury', 'Burns', 'Scarring / disfigurement', 'Amputation', 'Cuts / lacerations', 'Internal injuries'],
+  Illness: ['Toxic exposure illness', 'Defective drug illness', 'Contaminated product illness', 'Medical error illness'],
   Psychological: ['PTSD', 'Anxiety', 'Depression', 'Emotional distress'],
   'Aggravation of pre-existing condition': ['Aggravated pre-existing condition (eggshell plaintiff)'],
   Death: ['Wrongful death', 'Survival action'],
 };
 const PHYSICAL_BY_TIER = [
-  [100, 0, 0, 0, 0, 0, 0],
-  [0, 70, 4, 10, 6, 10, 0],
-  [0, 40, 12, 30, 8, 7, 3],
-  [0, 5, 40, 30, 10, 5, 10],
+  [80, 0, 0, 0, 0, 0, 0, 20, 0],
+  [0, 62, 4, 10, 6, 8, 0, 6, 4],
+  [0, 35, 12, 28, 8, 6, 3, 0, 8],
+  [0, 5, 38, 28, 10, 4, 9, 0, 6],
 ];
 
 function injuryFor(rand, group, caseType, tierIndex, claim) {
@@ -79,7 +81,10 @@ function injuryFor(rand, group, caseType, tierIndex, claim) {
   if (caseType === 'Pharmaceutical') return ['Illness', 'Defective drug illness'];
   if (caseType === 'Toxic exposure' || caseType === 'Occupational illness') return ['Illness', 'Toxic exposure illness'];
   if (caseType === 'Current MDL') return rand() < 0.6 ? ['Illness', 'Defective drug illness'] : ['Illness', 'Toxic exposure illness'];
+  if (caseType === 'Defective product' && rand() < 0.35) return ['Illness', 'Contaminated product illness'];
   if (group === 'Medical malpractice' && rand() < 0.55) return ['Illness', 'Medical error illness'];
+  if (caseType === 'False imprisonment') return ['Psychological', pick(rand, INJURY_TYPES.Psychological, [25, 25, 10, 40])];
+  if ((caseType === 'Assault' || caseType === 'Battery') && rand() < 0.3) return ['Psychological', pick(rand, INJURY_TYPES.Psychological, [50, 20, 10, 20])];
   if (group === 'Sexual abuse / institutional liability' || caseType === 'Abuse by staff') {
     return rand() < 0.85 ? ['Psychological', pick(rand, INJURY_TYPES.Psychological, [45, 20, 20, 15])] : ['Physical', 'Scarring / disfigurement'];
   }
@@ -89,6 +94,55 @@ function injuryFor(rand, group, caseType, tierIndex, claim) {
   if (r < 0.04) return ['Psychological', pick(rand, INJURY_TYPES.Psychological, [30, 20, 15, 35])];
   if (r < 0.04 + (tierIndex <= 1 ? 0.14 : 0.06)) return ['Aggravation of pre-existing condition', INJURY_TYPES['Aggravation of pre-existing condition'][0]];
   return ['Physical', pick(rand, P, PHYSICAL_BY_TIER[tierIndex])];
+}
+
+// ---------- Responsibility: negligence elements and liability basis ----------
+const ELEMENT = ['Established', 'Disputed', 'Not required'];
+const DAMAGES_PROOF = ['Documented', 'Still developing'];
+const LIABILITY_BASIS = [
+  'Motor vehicle negligence', 'Premises negligence', 'Professional negligence (malpractice)', 'General negligence',
+  'Assault', 'Battery', 'False imprisonment', 'Abuse',
+  'Defective product', 'Dog bite', 'Abnormally dangerous activity', 'No-fault benefits',
+];
+
+function liabilityBasis(theory, group, caseType) {
+  if (theory === 'Intentional tort') {
+    if (['Assault', 'Battery', 'False imprisonment'].includes(caseType)) return caseType;
+    return caseType === 'Civil rights' ? 'Battery' : 'Abuse';
+  }
+  if (theory === 'Strict liability') {
+    if (caseType === 'Dog bite') return 'Dog bite';
+    if (group === "Workers' compensation" || group === 'PIP / no-fault') return 'No-fault benefits';
+    if (caseType === 'Toxic exposure' || caseType === 'Explosion / dangerous activity') return 'Abnormally dangerous activity';
+    return 'Defective product';
+  }
+  if (VEHICLE_GROUPS.includes(group)) return 'Motor vehicle negligence';
+  if (group === 'Premises liability') return 'Premises negligence';
+  if (group === 'Medical malpractice' || group === 'Nursing home abuse & neglect') return 'Professional negligence (malpractice)';
+  return 'General negligence';
+}
+
+// ---------- Damages claimed ----------
+// Expected value = medical bills + lost income + lost future earning capacity
+// + pain and suffering + loss of enjoyment of life + impact on family.
+function damagesFor(rand, value, medicals, tierIndex, injuryType, group) {
+  const between = (a, b) => a + rand() * (b - a);
+  const rest = Math.max(0, value - medicals);
+  // Workers' comp and PIP pay medical bills and wages only: no pain and suffering.
+  const benefitsOnly = group === "Workers' compensation" || group === 'PIP / no-fault';
+  const w = {
+    lostIncome: benefitsOnly ? between(0.55, 0.8) : injuryType === 'Psychological' ? between(0.05, 0.12) : between(0.1, 0.22),
+    futureEarnings: injuryType === 'Death' ? between(0.3, 0.45) : [0, between(0, 0.05), between(0.05, 0.2), between(0.15, 0.35)][tierIndex] * (benefitsOnly ? 1.5 : 1),
+    enjoyment: benefitsOnly ? 0 : tierIndex >= 2 ? between(0.08, 0.16) : between(0.03, 0.09),
+    familyImpact: benefitsOnly ? 0 : injuryType === 'Death' ? between(0.15, 0.25) : tierIndex === 3 ? between(0.05, 0.1) : rand() < 0.1 ? between(0.02, 0.05) : 0,
+  };
+  const used = Object.values(w).reduce((a, b) => a + b, 0);
+  const scale = benefitsOnly ? 1 / used : used > 0.8 ? 0.8 / used : 1;
+  const out = {};
+  for (const [k, share] of Object.entries(w)) out[k] = Math.round((rest * share * scale) / 100) * 100;
+  out.painSuffering = benefitsOnly ? 0 : Math.max(0, rest - Object.values(out).reduce((a, b) => a + b, 0));
+  if (benefitsOnly) out.lostIncome += rest - Object.values(out).reduce((a, b) => a + b, 0);
+  return out;
 }
 
 export const SOL_STATUS = ['Past due', 'Under 30 days', '1–3 months', '3–6 months', '6–12 months', 'Over 1 year', 'Met (settled or suit filed)'];
@@ -137,10 +191,11 @@ const GROUPS = [
   ["Workers' compensation", 6, ['Workplace injury', 'Occupational illness'], [80, 20], [50, 30, 17, 3], [0, 0, 100, 0], [0, 100, 0, 0, 0], 1, false],
   ['Catastrophic injury / wrongful death', 5, ['Brain injury', 'Spinal cord injury', 'Death case'], [35, 25, 40], [0, 0, 10, 90], [75, 25, 0, 0], [40, 45, 5, 5, 5], 0.5, true],
   ['Sexual abuse / institutional liability', 2, ['Institutional abuse', 'School or youth program abuse'], [55, 45], [10, 40, 25, 25], [20, 0, 0, 80], [10, 50, 10, 0, 30], 0.3, true],
-  ['Specialty niches', 2, ['Aviation', 'Maritime', 'Premises security', 'Civil rights'], [25, 30, 25, 20], [5, 30, 35, 30], [70, 15, 10, 5], [10, 55, 0, 10, 25], 0.35, true],
+  ['Intentional torts', 2, ['Assault', 'Battery', 'False imprisonment'], [35, 45, 20], [30, 40, 20, 10], [0, 0, 0, 100], [70, 25, 0, 0, 5], 0.5, false],
+  ['Specialty niches', 2, ['Aviation', 'Maritime', 'Premises security', 'Civil rights', 'Explosion / dangerous activity'], [22, 26, 22, 16, 14], [5, 30, 35, 30], [70, 15, 10, 5], [10, 55, 0, 10, 25], 0.35, true],
 ];
 // Exceptions by case type.
-const THEORY_BY_TYPE = { 'Dog bite': [5, 5, 90, 0], 'Abuse by staff': [10, 10, 0, 80], 'Civil rights': [30, 10, 0, 60] };
+const THEORY_BY_TYPE = { 'Explosion / dangerous activity': [5, 5, 90, 0], 'Dog bite': [5, 5, 90, 0], 'Abuse by staff': [10, 10, 0, 80], 'Civil rights': [30, 10, 0, 60] };
 const DEFENDANT_BY_TYPE = { 'Rideshare accident': [10, 90, 0, 0, 0], 'Civil rights': [0, 0, 0, 0, 100], 'Auto defect': [0, 0, 0, 100, 0] };
 // Medical specials (bills) range per tier, and the multiple of specials a case is worth.
 const MEDICALS = { [TIERS[0]]: [3000, 12000], [TIERS[1]]: [12000, 45000], [TIERS[2]]: [45000, 180000], [TIERS[3]]: [180000, 900000] };
@@ -173,6 +228,11 @@ export const DIMENSIONS = {
   role: { label: 'Handled by', order: ROLES },
   department: { label: 'Department', order: DEPARTMENTS },
   theory: { label: 'Theory of liability', order: THEORIES },
+  liabilityBasis: { label: 'Liability basis', order: LIABILITY_BASIS },
+  duty: { label: 'Duty', order: ELEMENT },
+  breach: { label: 'Breach', order: ELEMENT },
+  causation: { label: 'Causation', order: ELEMENT },
+  damagesProof: { label: 'Damages (proof)', order: DAMAGES_PROOF },
   defendant: { label: 'Defendant type', order: DEFENDANTS },
   procedure: { label: 'Procedural structure', order: PROCEDURES },
   claim: { label: 'Claim type', order: CLAIMS },
@@ -188,6 +248,11 @@ export const MEASURES = {
   cases: { label: 'Cases', format: 'count', aggs: ['count'] },
   value: { label: 'Expected value', format: 'money', aggs: ['sum', 'average', 'min', 'max', 'count'] },
   medicals: { label: 'Medical specials', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
+  lostIncome: { label: 'Lost income', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
+  futureEarnings: { label: 'Lost future earning capacity', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
+  painSuffering: { label: 'Pain and suffering', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
+  enjoyment: { label: 'Loss of enjoyment of life', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
+  familyImpact: { label: 'Impact on family', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
   settlement: { label: 'Settlement', format: 'money', aggs: ['sum', 'average', 'min', 'max', 'count'] },
   fee: { label: 'Fee', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
   marketingCost: { label: 'Marketing cost', format: 'money', aggs: ['sum', 'average', 'min', 'max'] },
@@ -288,6 +353,14 @@ function build() {
     const solMet = SETTLED_STAGES.includes(stage) || stage === 'Transferred to litigation';
     const solDays = solMet ? null : daysLeft;
 
+    // The four negligence elements. Strict liability and intentional torts don't need duty and breach.
+    const negligent = theory === 'Negligence' || theory === 'Gross negligence / recklessness';
+    const duty = negligent ? (rand() < (practiceGroup === 'Premises liability' ? 0.85 : 0.96) ? ELEMENT[0] : ELEMENT[1]) : ELEMENT[2];
+    const breach = negligent ? (rand() < (clear ? 0.9 : 0.25) ? ELEMENT[0] : ELEMENT[1]) : ELEMENT[2];
+    const causeDoubt = 0.12 + (practiceGroup === 'Medical malpractice' ? 0.3 : 0) + (injuryType === 'Aggravation of pre-existing condition' ? 0.35 : 0) + (injuryType === 'Illness' ? 0.25 : 0);
+    const causation = rand() < causeDoubt ? ELEMENT[1] : ELEMENT[0];
+    const damagesProof = solMet || STAGES.indexOf(stage) >= STAGES.indexOf('Records & bills') ? DAMAGES_PROOF[0] : DAMAGES_PROOF[1];
+
     const department = stage === 'Transferred to litigation' ? 'Litigation' : specialized ? 'Specialized team' : 'Pre-litigation';
 
     // Timings, settlement and fee follow from how far the file has got.
@@ -305,7 +378,9 @@ function build() {
       opened, practiceGroup, caseType, injuryType, injury, valueTier,
       clarity: clear ? CLARITY[0] : CLARITY[1],
       coverage, stage, role: ROLE_BY_STAGE[stage], department,
-      theory, defendant, procedure, claim, court, state,
+      theory, liabilityBasis: liabilityBasis(theory, practiceGroup, caseType), duty, breach, causation, damagesProof,
+      ...damagesFor(rand, value, medicals, TIERS.indexOf(valueTier), injuryType, practiceGroup),
+      defendant, procedure, claim, court, state,
       caseManager: pick(rand, CASE_MANAGERS, CM_W),
       source,
       month: monthLabel(opened), value, daysOpen: back, cases: 1,
