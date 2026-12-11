@@ -2,9 +2,9 @@
 // Excel: a fields panel on the left (Filters, Columns, Rows, Values) and the
 // table on the right. Fields can be dragged between areas or set from the
 // menus. The layout you pick is remembered in this browser.
-import { RECORDS, DIMENSIONS, MEASURES } from './pivot-data.js';
+import { RECORDS, DIMENSIONS, MEASURES } from './cases-data.js';
 
-const STORE_KEY = 'revops.pivot';
+const STORE_KEY = 'revops.pivot.cases';
 const MAX = { rows: 2, cols: 1 };
 const AGG_LABEL = { count: 'Count', sum: 'Sum', average: 'Average', min: 'Min', max: 'Max' };
 const SHOW_AS = {
@@ -15,11 +15,11 @@ const SHOW_AS = {
 };
 
 const DEFAULT = {
-  filterFields: ['state'],
+  filterFields: ['stage', 'court'],
   filters: {},                 // field -> selected values (missing = all)
-  rows: ['industry'],
-  cols: ['activityType'],
-  value: { measure: 'activities', agg: 'count' },
+  rows: ['practiceGroup'],
+  cols: ['valueTier'],
+  value: { measure: 'cases', agg: 'count' },
   showAs: 'value',
   sort: 'label',
   totals: true,
@@ -77,6 +77,7 @@ function compute() {
     const rv = rows.map((f) => r[f]);
     const c = cols.length ? r[cols[0]] : null;
     const v = r[value.measure];
+    if (v == null) continue; // e.g. settlement on a case that hasn't settled
     if (rv.length) {
       if (!tree.has(rv[0])) tree.set(rv[0], new Set());
       if (rv.length > 1) tree.get(rv[0]).add(rv[1]);
@@ -174,7 +175,7 @@ function tableHtml() {
   const rowHeader = rows.map((f) => DIMENSIONS[f].label).join(' › ') || 'Total';
   let body = '';
   if (!rows.length) {
-    body = `<tr><th scope="row" class="pv-label">All activities</th>${cellsFor([], false)}</tr>`;
+    body = `<tr><th scope="row" class="pv-label">All cases</th>${cellsFor([], false)}</tr>`;
   } else {
     for (const v1 of level1) {
       if (rows.length > 1) {
@@ -203,7 +204,7 @@ function tableHtml() {
 
   return `
     <div class="pv-meta">
-      <span>${recs.length.toLocaleString('en-US')} of ${RECORDS.length.toLocaleString('en-US')} activities${filtered.length ? ` · ${filtered.join(' · ')}` : ''}${pctNote}</span>
+      <span>${recs.length.toLocaleString('en-US')} of ${RECORDS.length.toLocaleString('en-US')} cases${filtered.length ? ` · ${filtered.join(' · ')}` : ''}${pctNote}</span>
     </div>
     <div class="pv-scroll" tabindex="0" role="region" aria-label="Pivot table">
       <table class="pv-table">
@@ -216,7 +217,7 @@ function tableHtml() {
         <tbody>${body}</tbody>
       </table>
     </div>
-    ${recs.length ? '' : '<p class="pv-empty">No activities match these filters.</p>'}`;
+    ${recs.length ? '' : '<p class="pv-empty">No cases match these filters.</p>'}`;
 }
 
 // ---------- Fields panel ----------
@@ -366,7 +367,7 @@ export function pivotView() {
       <div class="card-head">
         <div>
           <h2 id="pv-title">Pivot table</h2>
-          <p class="sub">Slice activities any way you like, the way you would in Excel</p>
+          <p class="sub">Slice personal injury cases by practice group, value, stage, liability, defendant, procedure, claim type and court, the way you would in Excel</p>
         </div>
         <button type="button" class="btn btn-small pv-panel-toggle" aria-expanded="true" aria-controls="pv-panel">Hide fields</button>
       </div>

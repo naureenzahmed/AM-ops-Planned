@@ -7,7 +7,7 @@
 //
 // range = { preset: '30' | '90' | '180' | '360' | 'ytd' | null, from: Date, to: Date }
 
-import { startOfDay } from './states-data.js';
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 export const PRESETS = [
   ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['180', 'Last 180 days'], ['360', 'Last 360 days'], ['ytd', 'YTD'],
