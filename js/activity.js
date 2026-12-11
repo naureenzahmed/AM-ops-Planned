@@ -2,6 +2,8 @@
 // "Add an industry" button. Industries added here are kept in this browser.
 
 import { caseTypesView } from './case-types.js';
+import { pivotView, bindPivot } from './pivot.js';
+import { RECORDS } from './pivot-data.js';
 
 // SAMPLE DATA (made up) — replace with real figures.
 const BASE_INDUSTRIES = [
@@ -28,6 +30,7 @@ function saveAdded(list) {
 }
 
 let added = loadAdded();
+let openName = null; // the industry box that is expanded, if any
 
 const money = (v) => '$' + (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.round(v / 1000) + 'k');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -39,12 +42,47 @@ function industries() {
   ];
 }
 
+// Breakdown shown when a box is expanded, from the same sample activity
+// records the pivot table uses.
+function topOf(recs, field, n = 3) {
+  const counts = new Map();
+  for (const r of recs) counts.set(r[field], (counts.get(r[field]) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+
+function detailHtml(ind) {
+  const recs = RECORDS.filter((r) => r.industry === ind.name);
+  if (!recs.length) return '<div class="ind-detail"><p class="ind-empty">No activity logged yet. Details will show here once there is some.</p></div>';
+  const total = recs.length;
+  const list = (title, field) => `
+    <div class="ind-col">
+      <h4>${title}</h4>
+      <ul>${topOf(recs, field).map(([k, c]) => `
+        <li><span>${esc(k)}</span><span class="ind-n">${c}<small> · ${Math.round((c / total) * 100)}%</small></span></li>`).join('')}
+      </ul>
+    </div>`;
+  const minutes = recs.reduce((a, r) => a + r.minutes, 0);
+  return `
+    <div class="ind-detail" id="ind-detail-${slug(ind.name)}">
+      <p class="ind-detail-sum">${total} logged activities this year · ${Math.round(minutes / 60)} hours spent</p>
+      <div class="ind-cols">
+        ${list('Top case types', 'caseType')}
+        ${list('Activity types', 'activityType')}
+        ${list('Top states', 'state')}
+        ${list('Most active reps', 'rep')}
+      </div>
+    </div>`;
+}
+
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
 function boxHtml(ind, maxActivities) {
   const share = maxActivities ? Math.round((ind.activities / maxActivities) * 100) : 0;
+  const open = openName === ind.name;
   return `
-    <article class="ind-box">
+    <article class="ind-box${open ? ' open' : ''}" data-ind="${esc(ind.name)}">
       <div class="ind-top">
-        <h3>${esc(ind.name)}</h3>
+        <h3><button class="ind-expand" type="button" aria-expanded="${open}" aria-controls="ind-detail-${slug(ind.name)}">${esc(ind.name)}<span class="ind-chev" aria-hidden="true"></span></button></h3>
         ${ind.custom ? `<button class="ind-remove" type="button" data-name="${esc(ind.name)}" aria-label="Remove ${esc(ind.name)}" title="Remove">×</button>` : ''}
       </div>
       <dl class="ind-stats">
@@ -56,6 +94,7 @@ function boxHtml(ind, maxActivities) {
         <span style="width:${share}%"></span>
       </div>
       <p class="ind-foot">${ind.custom ? 'No activity yet' : `${share}% of busiest industry`}</p>
+      ${open ? detailHtml(ind) : ''}
     </article>`;
 }
 
@@ -74,6 +113,8 @@ export const ADD_INDUSTRY_BUTTON = `
 
 export function activityView() {
   return `
+    ${pivotView()}
+
     <section class="card ind-card">
       <div class="card-head">
         <div>
@@ -102,6 +143,7 @@ export function activityView() {
 }
 
 export function bindActivity(root) {
+  bindPivot(root);
   const grid = root.querySelector('.ind-grid');
   if (!grid) return;
   const dialog = root.querySelector('.ind-dialog');
@@ -135,9 +177,21 @@ export function bindActivity(root) {
 
   grid.addEventListener('click', (e) => {
     const btn = e.target.closest('.ind-remove');
-    if (!btn) return;
-    added = added.filter((n) => n !== btn.dataset.name);
-    saveAdded(added);
+    if (btn) {
+      added = added.filter((n) => n !== btn.dataset.name);
+      if (openName === btn.dataset.name) openName = null;
+      saveAdded(added);
+      redraw();
+      return;
+    }
+    // Clicking anywhere on a box (except inside its open details) opens or closes it.
+    const box = e.target.closest('.ind-box');
+    if (!box || e.target.closest('.ind-detail')) return;
+    const name = box.dataset.ind;
+    openName = openName === name ? null : name;
     redraw();
+    const again = [...grid.querySelectorAll('.ind-box')].find((b) => b.dataset.ind === name);
+    again?.querySelector('.ind-expand')?.focus({ preventScroll: true });
+    if (openName) again?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 }
