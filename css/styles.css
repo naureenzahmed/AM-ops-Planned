@@ -205,7 +205,7 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Incoming users: filters ---------- */
 .filter-bar {
-  display: grid; grid-template-columns: minmax(200px, 2fr) repeat(4, minmax(130px, 1fr));
+  display: grid; grid-template-columns: minmax(200px, 2fr) repeat(6, minmax(120px, 1fr));
   gap: 12px; padding: 18px 22px; align-items: end;
 }
 .f-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -771,3 +771,23 @@ thead .sh-sticky { z-index: 4; background: #eef2f1; }
 @media (max-width: 600px) { .pv-corr-head { flex-direction: column; } }
 .pv-cell.def { box-shadow: inset 0 0 0 1.5px rgba(29, 58, 63, .55); background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,.35) 4px 6px); }
 .sh-more { position: sticky; left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+
+/* Incoming users: law firm cards */
+.co-site { display: inline-block; margin-top: 2px; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.co-site:hover { color: var(--ink); }
+.co-users .s-plus { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.co-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.co-tags span { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--text); }
+.co-facts dd.unknown, .fw-steps li.unknown p { color: var(--faint); font-style: italic; }
+.co-none { margin: 0; font-size: 14px; color: var(--faint); }
+.co-count { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--faint); margin-left: 6px; }
+.fw-steps { list-style: none; margin: 0; padding: 0; }
+.fw-steps li { position: relative; display: flex; gap: 12px; padding: 0 0 14px; }
+.fw-steps li::before { content: ''; position: absolute; left: 5px; top: 14px; bottom: 0; width: 2px; background: var(--line); }
+.fw-steps li:last-child::before { display: none; }
+.fw-dot { flex: none; width: 12px; height: 12px; margin-top: 3px; border-radius: 50%; background: var(--ink); }
+.fw-steps li.unknown .fw-dot { background: #fff; border: 2px solid #c9d0d0; }
+.fw-steps b { font-size: 14px; font-weight: 600; }
+.fw-steps li.unknown b { color: var(--muted); }
+.fw-steps p { margin: 2px 0 0; font-size: 14px; }
+@media (max-width: 1280px) { .filter-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
